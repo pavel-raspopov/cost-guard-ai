@@ -10,6 +10,7 @@ allowBuilds:
   'esbuild': true
   'lmdb': true
   'msgpackr-extract': true
+  'puppeteer': true
 
 minimumReleaseAgeExclude:
   - '@nestjs/swagger@12.0.1'

@@ -21,10 +21,14 @@
     "db:generate": "pnpm --filter @costguard/api db:generate",
     "db:migrate": "pnpm --filter @costguard/api db:migrate",
     "db:seed": "pnpm --filter @costguard/api db:seed",
+    "ui:detect": "impeccable detect apps/web/src",
+    "ui:detect:json": "impeccable detect --json apps/web/src",
+    "skills:update": "npx --yes impeccable@latest update",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
   "devDependencies": {
+    "impeccable": "^3.6.0",
     "prettier": "^3.3.3",
     "turbo": "^2.5.0"
   }

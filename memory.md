@@ -57,6 +57,20 @@ Last updated: 2026-08-28
   - ⚠️ Vendored skills are NOT registered as Cline slash commands (runtime shows only built-ins + MCP skills); they operate as agent-loaded instructions + scripts, which is exactly how impeccable is designed to be driven.
 - Impeccable reports v4.1.1 available (installed 4.0.4) — surface once to user per its own directive; `npx impeccable update` pending user consent.
 
+## Session 4 — impeccable upstream + Cline wiring (2026-08-28)
+
+- User pointed to upstream repo: **github.com/pbakaus/impeccable** (design-skill + harness-free CLI; 23 commands, 59 detectors, `npx impeccable install|update|link|detect|ignores`).
+- Ran `echo n | npx --yes impeccable@latest install` (interactive wizard defaulted to project install):
+  - **Updated `.cursor/skills/impeccable` → v4.1.1** (62 files modified; `scripts/live/ui-core.mjs` deleted → replaced by `ui-surfaces.mjs`).
+  - **New harness copies/hooks installed:** `.agents/skills/impeccable/` (Codex), `.claude/skills/impeccable/` + `.claude/settings.local.json` (Claude Code PostToolUse+Stop hooks), `.codex/` (hooks.json), `.cursor/agents/` (Cursor subagents). Cline is NOT a supported harness — no hook for us.
+- **Cline integration decided (agent-driven, the designed fallback):**
+  - Added `impeccable@^3.6.0` as root devDependency + scripts `ui:detect` / `ui:detect:json` / `skills:update`.
+  - Verified `pnpm ui:detect` runs on `apps/web/src` → **clean, exit 0** (current UI passes all 59 rules).
+  - Added **CI step** "UI design detection" (`pnpm ui:detect`) to `.github/workflows/ci.yml`.
+  - Documented the Cline workflow in `AGENTS.md` ("Using Impeccable in Cline") + `.clinerules` §6: `context.mjs` once/session, `reference/<command>.md` playbooks, manual `detect.mjs` / `pnpm ui:detect` after UI edits, CLI for paths/URLs.
+- **Toolchain notes:** `npx impeccable install` peels `puppeteer` (optional dep for URL scans) → added `'puppeteer': true` to `allowBuilds` in `pnpm-workspace.yaml` (Chromium now cached in `~/.cache/puppeteer`). pnpm 11.24 also auto-appended a `minimumReleaseAgeExclude` block for `@nestjs/swagger@12.0.1` — left as-is.
+- Result: impeccable usable in VS Code + Cline = **skill-as-instructions + node scripts via run_commands + CLI detector (incl. CI)**. `live` browser mode needs Playwright MCP (not installed; ask first).
+
 ## Decisions made
 
 - **Money = integer micro-dollars (µUSD, bigint)** everywhere in the app; never float for money. `numeric(18,6)` in Postgres via Drizzle `numeric` mapped to string; code keeps µUSD integers.

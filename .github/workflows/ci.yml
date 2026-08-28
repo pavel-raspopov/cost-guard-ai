@@ -41,6 +41,10 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # Design anti-pattern detection (harness-free impeccable CLI, 59 rules)
+      - name: UI design detection
+        run: pnpm ui:detect
+
       # Phase 6 additions (enabled when infra lands):
       # - hadolint on infra/docker/Dockerfile.*
       # - kubeconform on infra/k8s (all *.yaml)

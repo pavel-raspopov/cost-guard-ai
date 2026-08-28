@@ -39,6 +39,7 @@ Cline-specific working rules for this repo. `AGENTS.md` and `context/*` are the 
 ## 6. Skills & remote ops (Orca)
 
 - Skills are installed in-repo (vendored): superpowers suite at `.agents/skills/<name>/SKILL.md`, task-observer at `.claude/skills/task-observer/`, impeccable at `.cursor/skills/impeccable/` (`context.mjs` needs a once-per-session `node` run on UI tasks). `skills-lock.json` records pinned paths.
+- **Impeccable in Cline:** no hook/slash-command registration exists for Cline. Drive it agent-side: `node .cursor/skills/impeccable/scripts/context.mjs --target <path>` once per UI session; load `reference/<command>.md` playbooks for `/impeccable <command>`; after UI edits run `node .cursor/skills/impeccable/scripts/detect.mjs <files>` or `pnpm ui:detect`. Uses of `live` need a browser (Playwright MCP) — ask before adding.
 - Orca remote management (skill `orca-cli`) is available for VPS/k3s operations. Read its skill before first use. Local Docker/k3d is the default for everything else.
 
 ## 7. Session end

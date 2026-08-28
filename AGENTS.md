@@ -59,6 +59,16 @@ Skills are installed in-repo (vendored) so any agent runtime (Cline, Claude Code
 
 `skills-lock.json` at repo root records the pinned source/path of every skill.
 
+### Using Impeccable in Cline (VS Code)
+
+Impeccable is vendored at `.cursor/skills/impeccable/` (update with `pnpm skills:update`) and is driven agent-side like any other skill — Cline has no hook/slash-command registration for it:
+
+1. **Once per UI session:** run `node .cursor/skills/impeccable/scripts/context.mjs --target <path>`. It validates PRODUCT.md/DESIGN.md and emits directives; follow them, don't rerun.
+2. **Commands:** for `/impeccable <command>` (init, audit, critique, polish, …), load the matching `reference/<command>.md` playbook and follow it.
+3. **Detector:** after UI edits run the manual pass (the auto-hook is Cursor/Claude Code/Codex-only): `node .cursor/skills/impeccable/scripts/detect.mjs <changed files>`, or `pnpm ui:detect` for the whole `apps/web/src` (also runs in CI).
+4. **CLI (harness-free):** `npx impeccable detect <path|url>` — URL scans use puppeteer (already a devDependency). 
+5. **`live` browser mode** needs browser automation (e.g. Playwright MCP) — not installed; ask before adding.
+
 - `/architect` — before any complex feature. Think before building.
 - `/brainstorming` – before any new feature or UI. Explore requirements & design.
 - `/writing-plans` – before implementing complex features. Create step-by-step specs → save under `docs/superpowers/plans/`.
