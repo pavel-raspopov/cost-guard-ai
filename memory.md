@@ -45,6 +45,18 @@ Last updated: 2026-08-28
 - `.gitignore`: removed the blanket ignore of memory/skills; added the impeccable ephemeral-output ignore block (shared artifacts like design.json stay tracked); ignores `skill-observations/**/*.bak*` + `last-review-date.txt` only.
 - Verified hooks.json references exist; no nested .gitignore blocks in copied dirs.
 
+## Post-commit — Cline compatibility assessment (same session)
+
+- Verified `context.mjs` runs cleanly in-repo: correctly detects the monorepo (api/web/shared), reads PRODUCT.md, and now reports `INCUMBENT_WORLD_UNDOCUMENTED` (DESIGN.md missing) after fixing the Platform field.
+- **PRODUCT.md Platform fixed** → `web` (was `web + telegram-mini-app + telegram-bot`, which impeccable's validator rejects; mini-app/bot are surfaces, not a design platform).
+- **task-observer** is runtime-agnostic (instructions + markdown files). Bootstrapped its required files: `skill-observations/log.md`, `cross-cutting-principles.md`, `last-review-date.txt` (=`never`). Added session-start activation to `AGENTS.md` §2 and `.clinerules` §2.4 so Cline actually follows it (this is the skill's recommended "CLAUDE.md instruction" activation path).
+- **impeccable** gaps under VS Code + Cline:
+  - ✅ Context loader, static `detect.mjs` file scanning, all reference playbooks, pin.mjs — run fine (plain Node; no harness APIs).
+  - ⚠️ Automatic hook after UI edits — impeccable supports Claude Code / Codex / Cursor / Copilot hooks, **not Cline**. Graceful path is built-in: context.mjs emits `MANUAL_DETECTOR_REQUIRED` → run `node .cursor/skills/impeccable/scripts/detect.mjs <file>` once at end of UI work. (Could optionally wire Cline settings.json hooks as an equivalent.)
+  - ⚠️ `live` browser-iteration mode needs browser automation (Puppeteer/Playwright). Cline has no built-in browser tool → would need a Playwright/Puppeteer MCP server (or the computer-use skill).
+  - ⚠️ Vendored skills are NOT registered as Cline slash commands (runtime shows only built-ins + MCP skills); they operate as agent-loaded instructions + scripts, which is exactly how impeccable is designed to be driven.
+- Impeccable reports v4.1.1 available (installed 4.0.4) — surface once to user per its own directive; `npx impeccable update` pending user consent.
+
 ## Decisions made
 
 - **Money = integer micro-dollars (µUSD, bigint)** everywhere in the app; never float for money. `numeric(18,6)` in Postgres via Drizzle `numeric` mapped to string; code keeps µUSD integers.

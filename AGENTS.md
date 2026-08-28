@@ -10,11 +10,14 @@ alwaysApply: true
    - Do not read documentation files (`context/*`) "just in case".
    - Read UI/architecture rule files ONLY if the current subtask explicitly requires them.
 
-2. **Concise Reporting:**
+2. **Session start — Task Observer:**
+   - At the start of any task-oriented session (any interaction where you will use tools and produce deliverables), load `.claude/skills/task-observer/SKILL.md` and follow its Session Start Protocol **before** beginning work. This captures skill-improvement opportunities. Check the observation log for OPEN observations tagged to the skills you use and apply them.
+
+3. **Concise Reporting:**
    - When returning results, provide a brief summary (3–5 bullets): what was done, which files changed, verification status.
    - Do not recap your entire thought process.
 
-3. **Ban on Exhaustive Searches:**
+4. **Ban on Exhaustive Searches:**
    - If you cannot find a required file within 2–3 search attempts, stop and ask instead of scanning the entire repository.
 
 ## Read Before Anything Else

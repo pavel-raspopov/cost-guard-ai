@@ -2,7 +2,9 @@
 
 ## Platform
 
-web + telegram-mini-app + telegram-bot
+web
+
+(Telegram Mini App + bot are UI/notification surfaces built on the web app — the platform value feeds the design tooling, which supports `web`, `ios`, `android`, `adaptive`.)
 
 ## Stack
 

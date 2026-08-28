@@ -13,6 +13,7 @@ Cline-specific working rules for this repo. `AGENTS.md` and `context/*` are the 
 1. Confirm the current build-plan phase and `progress-tracker` status.
 2. Confirm the feature has a test path (Vitest) and — for UI — a mock-data step.
 3. Follow the stack's non-negotiables (below); check `library-docs.md` before touching a listed library.
+4. **Session start:** at the start of any task-oriented session, load `.claude/skills/task-observer/SKILL.md` and follow its Session Start Protocol (check/update `skill-observations/log.md`).
 
 ## 3. Non-negotiable conventions
 
