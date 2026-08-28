@@ -30,8 +30,23 @@ pgdata/
 .DS_Store
 Thumbs.db
 
-# ---- Internal agent/session artifacts (keep personal) ----
-memory.md
-skills-lock.json
-skill-observations/
-skill-updates/
+# ---- Impeccable design tool: ephemeral runtime state only. ----
+# Shared artifacts stay tracked (config.json, live/config.json, design.json, critique/*.md).
+.impeccable/config.local.json
+.impeccable/hook.cache.json
+.impeccable/hook.pending.json
+.impeccable/*.png
+.impeccable/live/server.json
+.impeccable/live/sessions/
+.impeccable/live/previews/
+.impeccable/live/annotations/
+.impeccable/live/cache/
+.impeccable/live/manual-edit-apply-transaction.json
+.impeccable/live/manual-edit-events.jsonl
+.impeccable/live/manual-edit-evidence/
+.impeccable/live/pending-manual-edits.json
+.impeccable/live/*.png
+
+# ---- AI-agent session/observation logs (tracked: memory.md, skills-lock.json) ----
+skill-observations/**/*.bak*
+skill-observations/last-review-date.txt

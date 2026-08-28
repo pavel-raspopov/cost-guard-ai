@@ -47,6 +47,15 @@ Read in this exact order before any implementation:
 
 ## Available Skills
 
+Skills are installed in-repo (vendored) so any agent runtime (Cline, Claude Code, Cursor) can load them:
+
+- **Superpowers + JS-Mastery suite:** `./.agents/skills/<name>/SKILL.md` (architect, brainstorming, writing-plans, executing-plans, test-driven-development, systematic-debugging, verification-before-completion, feature-review, recover, remember, imprint, using-superpowers, tailwind-*).
+- **Task observer:** `./.claude/skills/task-observer/SKILL.md`.
+- **Impeccable (design):** `./.cursor/skills/impeccable/SKILL.md` + `scripts/`; run `node .cursor/skills/impeccable/scripts/context.mjs` once per UI session.
+- **Orca CLI (remote ops):** Cline built-in; see its skill before invoking.
+
+`skills-lock.json` at repo root records the pinned source/path of every skill.
+
 - `/architect` — before any complex feature. Think before building.
 - `/brainstorming` – before any new feature or UI. Explore requirements & design.
 - `/writing-plans` – before implementing complex features. Create step-by-step specs → save under `docs/superpowers/plans/`.
@@ -56,7 +65,7 @@ Read in this exact order before any implementation:
 - `/verification-before-completion` – before marking task complete. Test, build, and validate.
 - `/feature-review` – the custom 3-layer review. Run before demo or when something feels off.
 - `/recover` — when something breaks after one failed correction.
-- `/remember save` — end of session **and always before a git commit** (writes `memory.md`). `/remember restore` — when returning after a multi-session feature.
+- `/remember save` — end of session **and always before a git commit** (writes `memory.md`, which is now committed to git). `/remember restore` — when returning after a multi-session feature.
 - `/task-observer` – optional session watcher for skill improvement observations.
 - `/imprint` — after any new UI component. Capture patterns for `context/ui-registry.md`.
 - `/impeccable <command>` – design guidance for frontend work (`init`, `audit`, `critique`, `polish`).

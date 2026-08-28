@@ -35,10 +35,11 @@ Cline-specific working rules for this repo. `AGENTS.md` and `context/*` are the 
 - One corrective prompt per bug. If it recurs: stop → `/systematic-debugging` → root cause → only then fix. If a second attempt fails, `/recover`.
 - Never "fix" by weakening types or abandoning tests.
 
-## 6. Remote ops (Orca)
+## 6. Skills & remote ops (Orca)
 
+- Skills are installed in-repo (vendored): superpowers suite at `.agents/skills/<name>/SKILL.md`, task-observer at `.claude/skills/task-observer/`, impeccable at `.cursor/skills/impeccable/` (`context.mjs` needs a once-per-session `node` run on UI tasks). `skills-lock.json` records pinned paths.
 - Orca remote management (skill `orca-cli`) is available for VPS/k3s operations. Read its skill before first use. Local Docker/k3d is the default for everything else.
 
 ## 7. Session end
 
-- `/remember save`, verify working tree state, summarize next steps in 3 bullets.
+- `/remember save` (edits `memory.md` — now committed to git), verify working tree state, summarize next steps in 3 bullets.
