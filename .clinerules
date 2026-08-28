@@ -1,0 +1,44 @@
+# .clinerules — CostGuard AI
+
+Cline-specific working rules for this repo. `AGENTS.md` and `context/*` are the canonical source; this file is the everyday operating contract. Read it entirely before the first tool call of a session.
+
+## 1. Context efficiency (token budget)
+
+- **Load context docs on demand**, never "just in case". Read order for implementation work: `context/project-brief.md` → `architecture.md` → the one doc the subtask touches (e.g. `ui-tokens.md` for UI work) → `build-plan.md` → `progress-tracker.md`.
+- Report to the user in 3–5 concise bullets (done / files / verification). Do not dump reasoning transcripts.
+- Max 2–3 search attempts before asking the user. Ban exhaustive repo scans.
+
+## 2. Before writing code
+
+1. Confirm the current build-plan phase and `progress-tracker` status.
+2. Confirm the feature has a test path (Vitest) and — for UI — a mock-data step.
+3. Follow the stack's non-negotiables (below); check `library-docs.md` before touching a listed library.
+
+## 3. Non-negotiable conventions
+
+- **Angular:** standalone + zoneless (`provideZonelessChangeDetection`), signals for state, `@if/@for/@defer` control flow, `inject()` DI, `input()/output()`. No zone.js, no `*ngIf`, no legacy DI.
+- **NestJS:** ESM (`type: module`, `.js` suffixes), modular (controller/service/dto/spec per feature), zod validated via global `ZodValidationPipe`, Swagger on every endpoint.
+- **Money:** µUSD integers exclusively via `@costguard/shared` (`money.ts`). Dollar display only through `formatUsd`. No floats, no `toFixed` in apps.
+- **UI:** design tokens from `ui-tokens.md` only — no raw hex/palette classes; `font-num` + `tabular-nums` on all numbers; update `ui-registry.md` after components ship.
+- **DB:** schema only in `apps/api/src/db/schema.ts`; migrations via `drizzle-kit`; no raw SQL in app code.
+- **Secrets:** never write real keys/tokens into tracked files. `.env.example` is the only env contract.
+
+## 4. Feature lifecycle
+
+- `writing-plans` → save plan to `docs/superpowers/plans/<YYYY-MM-DD>-<feature>.md`
+- Build UI with mock data first (when applicable) → verify visually → wire logic
+- Re-run `pnpm test` + `pnpm typecheck` + `pnpm lint` before "done"
+- After every feature: update `context/progress-tracker.md`, `context/ui-registry.md`, and `memory.md` (via `/remember save` before commits)
+
+## 5. Failure protocol
+
+- One corrective prompt per bug. If it recurs: stop → `/systematic-debugging` → root cause → only then fix. If a second attempt fails, `/recover`.
+- Never "fix" by weakening types or abandoning tests.
+
+## 6. Remote ops (Orca)
+
+- Orca remote management (skill `orca-cli`) is available for VPS/k3s operations. Read its skill before first use. Local Docker/k3d is the default for everything else.
+
+## 7. Session end
+
+- `/remember save`, verify working tree state, summarize next steps in 3 bullets.

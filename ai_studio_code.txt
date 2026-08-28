@@ -1,0 +1,26 @@
+You are a Principal Full-Stack Architect & DevOps Lead. We are starting a greenfield production-grade project called "CostGuard AI" — an enterprise-grade AI Token & SaaS Subscription Budget Tracker (Web Dashboard + Telegram Mini App).
+
+### 1. PRODUCT OVERVIEW: CostGuard AI
+A developer/B2B platform that tracks and predicts AI token spending (OpenRouter, OpenAI, Anthropic API usage) and recurring developer subscriptions (Cursor, cloud hosting, SaaS tools).
+- Features: Live dashboard, token usage analytics, budget limits & alert triggers, Telegram Mini App UI integration, Telegram bot alert webhooks, and automated cost forecasting.
+
+### 2. CORE TECH STACK & REQUIREMENTS:
+- **Frontend:** Angular (Check and enforce the LATEST STABLE version: Standalone components, Signals for fine-grained state management, Zoneless reactivity, new Control Flow, and `@defer`). Styled with Tailwind CSS. Includes Telegram Mini Apps SDK integration.
+- **Backend:** NestJS (TypeScript). Strict modular architecture, DTOs with validation (`class-validator` / `zod`), Swagger/OpenAPI docs, Auth guards, and WebSocket/REST endpoints.
+- **Database & ORM:** PostgreSQL + Drizzle ORM (type-safe queries, relations, and automated migration scripts).
+- **DevOps & Infrastructure:**
+  - Containerization: Multi-stage production `Dockerfile` for both apps + local `docker-compose.yml` (Postgres, Backend, Frontend).
+  - Orchestration: Kubernetes manifests (`/infra/k8s/` containing Deployment, Service, Ingress, ConfigMaps, and Secrets).
+  - CI/CD: GitHub Actions pipeline (`.github/workflows/ci.yml`) covering linting, type-checking, automated unit/integration tests, Docker build, and K8s validation.
+- **Workflow Tools:** VS Code + Cline + OpenRouter + Orca (`stablyai/orca`) remote management.
+
+---
+
+### 3. YOUR TASK IN PLAN MODE (Do not write code yet):
+
+1. **Latest Tech Validation:** Confirm the latest stable patterns and architecture practices for Angular, NestJS, Drizzle ORM, and Telegram Mini Apps SDK.
+2. **Monorepo Blueprint:** Propose an optimal monorepo structure (e.g., `/apps/frontend`, `/apps/backend`, `/libs/shared-dto`, `/infra/docker`, `/infra/k8s`, `/.github/workflows`).
+3. **Database Schema Design:** Outline the PostgreSQL schema using Drizzle ORM (Users, ApiKeys, UsageTransactions, Subscriptions, BudgetAlerts).
+4. **Context & Rules Generation:** Draft a tailored `.clinerules` file to enforce coding conventions, clean architecture (Separation of Concerns), and token-efficient AI workflows across the project.
+5. **Phase-by-Phase Roadmap:** Break down development into clean, testable milestone steps.
+6. **Clarifying Questions:** Ask me 3–4 targeted architectural or domain questions to fine-tune requirements before we switch to Act Mode and start scaffolding.

@@ -1,0 +1,91 @@
+import { z } from 'zod';
+import {
+  BILLING_CYCLES,
+  BUDGET_PERIODS,
+  BUDGET_SCOPES,
+  PROVIDERS,
+  SUBSCRIPTION_CATEGORIES,
+  USAGE_SOURCES,
+} from './enums.js';
+
+/**
+ * Shared zod DTOs. The API validates with these (global ZodValidationPipe);
+ * the web app uses `.safeParse` client-side for the same schemas.
+ * Money always arrives from the client as a decimal USD string and is
+ * converted to µUSD inside the API repository/service layer.
+ */
+
+const usdString = z
+  .string()
+  .regex(/^\d+(\.\d{1,6})?$/, 'USD amount must be a positive decimal string (≤ 6 dp)')
+  .refine((v) => Number(v) >= 0, 'Amount must be ≥ 0');
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD');
+
+// ---- auth ----
+export const registerSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(8, 'password must be at least 8 characters'),
+});
+export type RegisterInput = z.infer<typeof registerSchema>;
+
+export const loginSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(1),
+});
+export type LoginInput = z.infer<typeof loginSchema>;
+
+export const telegramAuthSchema = z.object({
+  initData: z.string().min(1),
+});
+export type TelegramAuthInput = z.infer<typeof telegramAuthSchema>;
+
+// ---- provider connections ----
+export const createConnectionSchema = z.object({
+  provider: z.enum(PROVIDERS),
+  label: z.string().min(1).max(60),
+  apiKey: z.string().min(1).max(300),
+});
+export type CreateConnectionInput = z.infer<typeof createConnectionSchema>;
+
+// ---- usage transactions ----
+export const createUsageEntrySchema = z.object({
+  provider: z.enum(PROVIDERS),
+  model: z.string().max(120).optional(),
+  costUsd: usdString,
+  source: z.enum(USAGE_SOURCES).default('manual'),
+  occurredAt: isoDate.optional(),
+  note: z.string().max(240).optional(),
+});
+export type CreateUsageEntryInput = z.infer<typeof createUsageEntrySchema>;
+
+// ---- subscriptions ----
+export const createSubscriptionSchema = z.object({
+  name: z.string().min(1).max(80),
+  vendor: z.string().max(80).optional(),
+  category: z.enum(SUBSCRIPTION_CATEGORIES),
+  priceUsd: usdString,
+  currency: z.enum(['usd']).default('usd'),
+  billingCycle: z.enum(BILLING_CYCLES),
+  nextRenewalAt: isoDate.optional(),
+  isActive: z.boolean().default(true),
+});
+export type CreateSubscriptionInput = z.infer<typeof createSubscriptionSchema>;
+
+export const updateSubscriptionSchema = createSubscriptionSchema.partial();
+export type UpdateSubscriptionInput = z.infer<typeof updateSubscriptionSchema>;
+
+// ---- budgets ----
+export const createBudgetSchema = z.object({
+  name: z.string().min(1).max(80),
+  scope: z.enum(BUDGET_SCOPES),
+  scopeRef: z.string().max(40).optional(),
+  period: z.enum(BUDGET_PERIODS),
+  limitUsd: usdString,
+  thresholds: z.array(z.number().int().min(1).max(100)).default([50, 80, 100]),
+  isActive: z.boolean().default(true),
+});
+export type CreateBudgetInput = z.infer<typeof createBudgetSchema>;
+
+export const updateBudgetSchema = createBudgetSchema.partial();
+export type UpdateBudgetInput = z.infer<typeof updateBudgetSchema>;

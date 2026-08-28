@@ -1,0 +1,106 @@
+---
+description: Instructions for building CostGuard AI with AI agents
+globs: *
+alwaysApply: true
+---
+
+## Context Efficiency & Sub-Agent Execution
+
+1. **Targeted Context Loading:**
+   - Do not read documentation files (`context/*`) "just in case".
+   - Read UI/architecture rule files ONLY if the current subtask explicitly requires them.
+
+2. **Concise Reporting:**
+   - When returning results, provide a brief summary (3–5 bullets): what was done, which files changed, verification status.
+   - Do not recap your entire thought process.
+
+3. **Ban on Exhaustive Searches:**
+   - If you cannot find a required file within 2–3 search attempts, stop and ask instead of scanning the entire repository.
+
+## Read Before Anything Else
+
+Read in this exact order before any implementation:
+
+1. context/project-brief.md
+2. context/project-overview.md
+3. context/architecture.md
+4. context/ui-tokens.md
+5. context/ui-rules.md
+6. context/ui-registry.md
+7. context/code-standards.md
+8. context/library-docs.md
+9. context/build-plan.md
+10. context/progress-tracker.md
+
+`context/project-brief.md` is the single source of truth for product requirements. Do not contradict it.
+
+## Rules That Never Change
+
+- Never hardcode hex values or raw Tailwind palette classes — use tokens from `context/ui-tokens.md`.
+- Money is integer µUSD, only via `libs/shared/money.ts`. No float money anywhere.
+- All numeric UI uses `font-num` + `tabular-nums`.
+- Update `context/progress-tracker.md` and `context/ui-registry.md` after every feature.
+- Before any third-party library — load its installed skill (if any), then read `context/library-docs.md`.
+- If the same problem persists after one corrective prompt — stop immediately and run `/recover`.
+- Angular: zoneless + signals + new control flow only. NestJS: ESM + modular (DTO→service→repository). Drizzle: schema in `apps/api/src/db/schema.ts`, migrations via drizzle-kit.
+- Never commit `.env`, real API keys, or secrets.
+
+## Available Skills
+
+- `/architect` — before any complex feature. Think before building.
+- `/brainstorming` – before any new feature or UI. Explore requirements & design.
+- `/writing-plans` – before implementing complex features. Create step-by-step specs → save under `docs/superpowers/plans/`.
+- `/executing-plans` – when executing a step-by-step implementation plan.
+- `/test-driven-development` – active from Phase 0 (Vitest wired). Use for API and libs/shared logic.
+- `/systematic-debugging` – when facing bugs or test failures. Find root cause first.
+- `/verification-before-completion` – before marking task complete. Test, build, and validate.
+- `/feature-review` – the custom 3-layer review. Run before demo or when something feels off.
+- `/recover` — when something breaks after one failed correction.
+- `/remember save` — end of session **and always before a git commit** (writes `memory.md`). `/remember restore` — when returning after a multi-session feature.
+- `/task-observer` – optional session watcher for skill improvement observations.
+- `/imprint` — after any new UI component. Capture patterns for `context/ui-registry.md`.
+- `/impeccable <command>` – design guidance for frontend work (`init`, `audit`, `critique`, `polish`).
+- `orca-cli` (Orca remote management) — use for remote ops/deploys; see its skill before invoking.
+
+# Stack Overview
+
+## What is CostGuard AI?
+
+A personal AI-token & SaaS-subscription budget tracker: a live Angular dashboard, a Telegram Mini App, and a grammY bot that alerts before budgets break. See `context/project-brief.md`.
+
+## Stack (locked)
+
+| Layer    | Tool                                                   | Purpose                          |
+| -------- | ------------------------------------------------------ | -------------------------------- |
+| Monorepo | pnpm + Turborepo                                       | Workspaces + pipelines           |
+| Web      | Angular 22 (zoneless, signals) + Tailwind v4           | Dashboard + Mini App             |
+| API      | NestJS 12 (ESM) + zod                                  | REST + WS + bot webhook          |
+| DB       | PostgreSQL 17 + Drizzle ORM                            | Schema + migrations              |
+| Telegram | @telegram-apps/sdk 3.x + grammY                        | Mini App + Bot                   |
+| Delivery | Docker (compose dev/prod) + k8s manifests + GH Actions | Local → prod-like → optional k3s |
+
+## Critical Rules
+
+### Backend (Nest 12)
+
+- ESM only; relative imports carry `.js`; no CJS interop.
+- Every feature is a module (controller/service/dto/spec); global `ZodValidationPipe`.
+- Auth: JWT httpOnly cookie; Telegram `initData` validated server-side (HMAC). Never trust client.
+
+### OpenRouter ingest
+
+- `GET /api/v1/key` returns cumulative `usage` (USD); sync = snapshot deltas; always idempotent (`dedupe_hash`).
+
+### Money
+
+- µUSD integers in app code; `numeric(18,6)` in DB; formatting only in `libs/shared`.
+
+### Telegram
+
+- Mini App auth via `/telegram/auth` endpoint; never read bot token client-side.
+
+## Important Notes
+
+- Personal/portfolio product: **no billing/plans** — do not introduce Stripe or pricing gates.
+- Compose (dev: PG only; prod: real images + Caddy) is the guaranteed path; k8s manifests are validated (kubeconform) and optionally run via k3d/k3s.
+- Prefer official docs over training data (APIs change — see `library-docs.md`).

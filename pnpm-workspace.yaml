@@ -1,0 +1,15 @@
+packages:
+  - 'apps/*'
+  - 'libs/*'
+
+# Allow these packages' postinstall build scripts (pnpm 11 blocks all by default).
+allowBuilds:
+  '@parcel/watcher': true
+  '@scarf/scarf': true
+  'argon2': true
+  'esbuild': true
+  'lmdb': true
+  'msgpackr-extract': true
+
+minimumReleaseAgeExclude:
+  - '@nestjs/swagger@12.0.1'

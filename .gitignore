@@ -1,0 +1,37 @@
+# ---- Dependencies ----
+node_modules/
+.pnpm-store/
+
+# ---- Builds & artifacts ----
+dist/
+coverage/
+*.tsbuildinfo
+.turbo/
+.angular/
+
+# ---- Environment & secrets (template is tracked) ----
+.env
+.env.*
+!.env.example
+
+# ---- Logs & temp ----
+*.log
+.tmp/
+
+# ---- Local data (docker volumes) ----
+pgdata/
+
+# ---- IDE ----
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# ---- OS ----
+.DS_Store
+Thumbs.db
+
+# ---- Internal agent/session artifacts (keep personal) ----
+memory.md
+skills-lock.json
+skill-observations/
+skill-updates/
