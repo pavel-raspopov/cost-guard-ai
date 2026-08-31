@@ -79,6 +79,20 @@
 **Improvement:** (1) Endpoints whose consumers zod-validate against shared schemas must be contract-tested against those schemas, not just HTTP status — the spec asserted the buggy shape, cementing it. (2) Guard-built identities are claims, not users: resolve the full user from the DB where the client contract requires it. (3) `catchError(() => of(null))` in session-restore paths hides contract drift — consider logging unexpected (non-401) errors before mapping to null.
 **Principle:** A silent mapper between two contracts is the most dangerous line of code in a client-server app — test the shape, not just the status code.
 
+### Observation 12: Template called a string property as a function — broke six placeholder pages, invisible to all gates
+**Status:** OPEN
+**Type:** framework / verification (Angular 22, 2026-08-31, cost-guard-ai)
+**Issue:** `placeholder.ts` bound `[title]="'Wiring in ' + phase()"` while `phase` is a plain string property → `TypeError: ctx.phase is not a function` at runtime; all six placeholder pages (dashboard Usage/Subscriptions/Budgets/Settings + telegram Budgets/Settings) rendered without their title/message and logged a console error. Found only by a real-browser QA sweep. `strictTemplates` is not enabled, so the type error in the template was invisible at compile time; no spec covered the placeholder; and Chrome's console error was user-reported, not gate-reported.
+**Improvement:** (1) Enable `strictTemplates` in the web tsconfig — it turns exactly this class of bug into a compile error. (2) Routed components with route-data contracts need a routed spec (navigateByUrl through a host outlet). (3) Real-browser sweeps (puppeteer) belong in the pre-signoff routine for every user-visible page, including "boring" placeholder pages.
+**Principle:** TypeScript checks `.ts` files; anything a template can get wrong needs either strictTemplates or a test that renders the route.
+
+### Observation 13: HttpClient error messages were dropped in favor of generic fallback copy
+**Status:** OPEN
+**Type:** UX / error handling (Angular 22, 2026-08-31, cost-guard-ai)
+**Issue:** `LoginPage`'s catch did `err instanceof Error ? err.message : 'Sign-in failed. Try again.'` — but HttpClient rejects with `HttpErrorResponse`, which is not an `Error` instance; the API's precise message ("Invalid email or password") was discarded and users saw generic copy. Caught by an e2e assertion expecting the API message.
+**Improvement:** Surface `err.error?.message` (parsed body) first, then `Error.message`, then the fallback. Unit tests should mock the real rejection shape (`{ error: { message } }`), not `new Error(...)` — the old mock matched the buggy code path and passed.
+**Principle:** Mock the failure shape the HTTP layer actually produces, or your error-handling tests prove nothing about error handling.
+
 ## Resolved observations
 
 (none yet)

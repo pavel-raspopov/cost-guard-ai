@@ -79,5 +79,13 @@ describe('LoginPage', () => {
     const { el } = await fillAndSubmit(testEmail, 'wrong');
     expect(el.querySelector('[role="alert"]')!.textContent).toContain('Invalid email or password');
   });
+
+  it('surfaces the API error message from the HttpErrorResponse body shape', async () => {
+    // Real HttpClient failures reject with HttpErrorResponse: body on `.error`,
+    // and it is NOT an Error instance — the old code fell back to generic copy.
+    authMock.login = vi.fn().mockRejectedValue({ error: { message: 'Invalid email or password' }, status: 401 });
+    const { el } = await fillAndSubmit(testEmail, 'wrong');
+    expect(el.querySelector('[role="alert"]')!.textContent).toContain('Invalid email or password');
+  });
 });
 

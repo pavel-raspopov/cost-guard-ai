@@ -8,7 +8,7 @@ import { CgEmptyState } from '../shared';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, CgEmptyState],
   template: `
-    <cg-empty-state icon="🚧" [title]="'Wiring in ' + phase()" [message]="message()">
+    <cg-empty-state icon="🚧" [title]="'Wiring in ' + phase" [message]="message()">
       <a routerLink="/dashboard" class="text-sm text-accent transition-colors hover:text-accent-strong">
         ← Back to overview
       </a>

@@ -94,7 +94,11 @@ export class LoginPage {
       const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') ?? '/dashboard';
       await this.router.navigateByUrl(returnUrl);
     } catch (err) {
-      this.error.set(err instanceof Error ? err.message : 'Sign-in failed. Try again.');
+      // Surface the API's message (HttpErrorResponse body on `.error`, e.g.
+      // "Invalid email or password"), then Error.message, then generic copy.
+      const apiMessage = (err as { error?: { message?: string } } | null)?.error?.message;
+      const errorMessage = err instanceof Error && err.message ? err.message : null;
+      this.error.set(apiMessage ?? errorMessage ?? 'Sign-in failed. Try again.');
     } finally {
       this.busy.set(false);
     }
