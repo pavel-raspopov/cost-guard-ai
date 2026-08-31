@@ -25,6 +25,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { AUTH_COOKIE, JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
 import { SESSION_COOKIE_BASE } from '../../common/utils/session-cookie.js';
+import { ZodBody } from '../../common/utils/zod-openapi.js';
 import { parseDurationMs } from '../../common/utils/duration.js';
 import type { AuthUser as Identity } from '../../common/types.js';
 import { AuthService, type AuthSessionUser } from './auth.service.js';
@@ -38,6 +39,7 @@ export class AuthController {
   ) {}
 
   @Post('register')
+  @ZodBody(registerSchema)
   @ApiOperation({ summary: 'Create an account and start a session' })
   async register(
     @Body(new ZodValidationPipe(registerSchema)) input: RegisterInput,
@@ -48,6 +50,7 @@ export class AuthController {
   }
 
   @Post('login')
+  @ZodBody(loginSchema)
   @HttpCode(200)
   @ApiOperation({ summary: 'Exchange email + password for a session cookie' })
   async login(

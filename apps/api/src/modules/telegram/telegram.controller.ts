@@ -11,6 +11,7 @@ import {
 import { AUTH_COOKIE } from '../../common/guards/jwt-auth.guard.js';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
 import { SESSION_COOKIE_BASE } from '../../common/utils/session-cookie.js';
+import { ZodBody } from '../../common/utils/zod-openapi.js';
 import { parseDurationMs } from '../../common/utils/duration.js';
 import { AuthService } from '../auth/auth.service.js';
 import { TelegramService } from './telegram.service.js';
@@ -25,6 +26,7 @@ export class TelegramController {
   ) {}
 
   @Post('auth')
+  @ZodBody(telegramAuthSchema)
   @HttpCode(200)
   @ApiOperation({ summary: 'Validate Telegram Mini App initData and start a session' })
   async auth(
