@@ -187,6 +187,8 @@ Mini App: initTelegramWebApp() → init({ credentials })
   → respond JWT (httpOnly cookie / short-lived bearer)
 ```
 
+**Session transport decision (2026-08-31 review):** the httpOnly `cg_token` cookie is the primary transport and requires web + API on **one registrable domain** in production (`SameSite=Lax` is same-site across subdomains; dev `localhost:4200 → localhost:3000` qualifies). Defense in depth for Telegram WebViews that block cross-site cookies: the Mini App keeps the `/telegram/auth` response token **in memory only** (never persisted) and sends `Authorization: Bearer` — the guard accepts both. No localStorage, ever.
+
 ### Web auth
 
 - `POST /auth/register`, `POST /auth/login` (email+password, argon2) → JWT in httpOnly cookie, CSRF-safe (SameSite=Lax, double-submit token).

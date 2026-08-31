@@ -1,4 +1,4 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { InternalServerErrorException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { sign } from '@telegram-apps/init-data-node';
 import { describe, expect, it, vi } from 'vitest';
@@ -35,15 +35,18 @@ function makeDb(findFirstResult: unknown) {
   return { db, insert, values, returning };
 }
 
-function makeService(findFirstResult: unknown) {
-  const { db, values } = makeDb(findFirstResult);
-  const config = {
+function makeConfig(botToken: string): ConfigService {
+  return {
     getOrThrow: (key: string) => {
       if (key !== 'TELEGRAM_BOT_TOKEN') throw new Error(`unexpected key: ${key}`);
-      return BOT_TOKEN;
+      return botToken;
     },
   } as unknown as ConfigService;
-  const service = new TelegramService(db as never, config);
+}
+
+function makeService(findFirstResult: unknown, botToken = BOT_TOKEN) {
+  const { db, values } = makeDb(findFirstResult);
+  const service = new TelegramService(db as never, makeConfig(botToken));
   return { service, values };
 }
 
@@ -90,6 +93,40 @@ describe('TelegramService.authenticate', () => {
     const stale = signedInitData(new Date(Date.now() - 2 * 86_400_000));
     await expect(service.authenticate(stale)).rejects.toBeInstanceOf(
       UnauthorizedException,
+    );
+  });
+
+  it('fails loudly (500) when TELEGRAM_BOT_TOKEN is configured empty', async () => {
+    const { service } = makeService(undefined, '');
+    await expect(service.authenticate(signedInitData())).rejects.toBeInstanceOf(
+      InternalServerErrorException,
+    );
+  });
+
+  it('recovers when a concurrent auth wins the upsert (unique violation)', async () => {
+    const winner = makeDbRow();
+    const findFirstResults: unknown[] = [undefined, winner];
+    const db = {
+      query: { users: { findFirst: vi.fn(async () => findFirstResults.shift()) } },
+      insert: vi.fn(() => {
+        throw new Error('unique constraint violation: users_telegram_user_id_unique');
+      }),
+    };
+    const service = new TelegramService(db as never, makeConfig(BOT_TOKEN));
+    const user = await service.authenticate(signedInitData());
+    expect(user.id).toBe(TG_USER_ID);
+  });
+
+  it('maps an unrecoverable insert failure to a 500', async () => {
+    const db = {
+      query: { users: { findFirst: vi.fn(async () => undefined) } },
+      insert: vi.fn(() => {
+        throw new Error('connection refused');
+      }),
+    };
+    const service = new TelegramService(db as never, makeConfig(BOT_TOKEN));
+    await expect(service.authenticate(signedInitData())).rejects.toBeInstanceOf(
+      InternalServerErrorException,
     );
   });
 });

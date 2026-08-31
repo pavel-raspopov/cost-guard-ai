@@ -22,14 +22,9 @@ import {
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { AUTH_COOKIE, JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
+import { SESSION_COOKIE_BASE } from '../../common/utils/session-cookie.js';
 import { parseDurationMs } from '../../common/utils/duration.js';
 import { AuthService, type AuthSessionUser } from './auth.service.js';
-
-const COOKIE_BASE = {
-  httpOnly: true,
-  sameSite: 'lax',
-  path: '/',
-} as const;
 
 @ApiTags('auth')
 @Controller('auth')
@@ -64,7 +59,7 @@ export class AuthController {
   @HttpCode(200)
   @ApiOperation({ summary: 'Clear the session cookie' })
   logout(@Res({ passthrough: true }) res: Response): { ok: true } {
-    res.clearCookie(AUTH_COOKIE, COOKIE_BASE);
+    res.clearCookie(AUTH_COOKIE, SESSION_COOKIE_BASE);
     return { ok: true };
   }
 
@@ -81,7 +76,7 @@ export class AuthController {
   ): Promise<AuthResponse> {
     const token = await this.authService.signSession(user);
     res.cookie(AUTH_COOKIE, token, {
-      ...COOKIE_BASE,
+      ...SESSION_COOKIE_BASE,
       maxAge: parseDurationMs(
         this.config.get<string>('JWT_EXPIRES_IN') ?? '7d',
       ),

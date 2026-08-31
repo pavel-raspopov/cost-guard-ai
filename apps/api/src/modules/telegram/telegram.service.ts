@@ -1,4 +1,9 @@
-import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  InternalServerErrorException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { eq } from 'drizzle-orm';
 import { parse, validate } from '@telegram-apps/init-data-node';
@@ -27,6 +32,12 @@ export class TelegramService {
 
   async authenticate(rawInitData: string): Promise<AuthSessionUser> {
     const botToken = this.config.getOrThrow<string>('TELEGRAM_BOT_TOKEN');
+    if (!botToken) {
+      // Fail loudly on misconfiguration instead of a misleading 401.
+      throw new InternalServerErrorException(
+        'Telegram auth is not configured (TELEGRAM_BOT_TOKEN is empty)',
+      );
+    }
     try {
       validate(rawInitData, botToken, { expiresIn: INIT_DATA_MAX_AGE_SECONDS });
     } catch {
@@ -42,11 +53,23 @@ export class TelegramService {
     if (existing) {
       return this.toSessionUser(existing);
     }
-    const [row] = await this.db
-      .insert(users)
-      .values({ telegramUserId: initData.user.id })
-      .returning();
-    return this.toSessionUser(row);
+    try {
+      const [row] = await this.db
+        .insert(users)
+        .values({ telegramUserId: initData.user.id })
+        .returning();
+      return this.toSessionUser(row);
+    } catch {
+      // Concurrent first-auth: the unique index on telegram_user_id may have
+      // been hit between lookup and insert — re-read the winning row.
+      const raced = await this.db.query.users.findFirst({
+        where: eq(users.telegramUserId, initData.user.id),
+      });
+      if (raced) {
+        return this.toSessionUser(raced);
+      }
+      throw new InternalServerErrorException('Could not create the Telegram user');
+    }
   }
 
   private toSessionUser(row: User): AuthSessionUser {

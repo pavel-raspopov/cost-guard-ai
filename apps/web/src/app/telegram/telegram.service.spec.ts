@@ -50,6 +50,7 @@ describe('TelegramService', () => {
     expect(sdkHolder.detect).toHaveBeenCalledTimes(1);
     expect(service.previewMode()).toBe(true);
     expect(service.user()).toEqual(PREVIEW_USER);
+    expect(service.token()).toBeNull();
     expect(service.status()).toBe('ready');
   });
 
@@ -66,6 +67,9 @@ describe('TelegramService', () => {
     expect(service.user()).toEqual(telegramUser);
     expect(service.previewMode()).toBe(false);
     expect(service.status()).toBe('ready');
+    // In-memory Bearer fallback for WebViews that block the session cookie.
+    expect(service.token()).toBe('jwt-value');
+    expect(service.authHeaders()).toEqual({ Authorization: 'Bearer jwt-value' });
   });
 
   it('bootstrap() falls back to preview mode when initData auth fails', async () => {
@@ -79,5 +83,8 @@ describe('TelegramService', () => {
     await promise;
     expect(service.previewMode()).toBe(true);
     expect(service.user()).toEqual(PREVIEW_USER);
+    // No session → no Bearer fallback headers.
+    expect(service.token()).toBeNull();
+    expect(service.authHeaders()).toEqual({});
   });
 });

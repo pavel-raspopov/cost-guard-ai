@@ -10,15 +10,10 @@ import {
 } from '@costguard/shared';
 import { AUTH_COOKIE } from '../../common/guards/jwt-auth.guard.js';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
+import { SESSION_COOKIE_BASE } from '../../common/utils/session-cookie.js';
 import { parseDurationMs } from '../../common/utils/duration.js';
 import { AuthService } from '../auth/auth.service.js';
 import { TelegramService } from './telegram.service.js';
-
-const COOKIE_BASE = {
-  httpOnly: true,
-  sameSite: 'lax',
-  path: '/',
-} as const;
 
 @ApiTags('telegram')
 @Controller('telegram')
@@ -39,7 +34,7 @@ export class TelegramController {
     const user = await this.telegramService.authenticate(input.initData);
     const token = await this.authService.signSession(user);
     res.cookie(AUTH_COOKIE, token, {
-      ...COOKIE_BASE,
+      ...SESSION_COOKIE_BASE,
       maxAge: parseDurationMs(
         this.config.get<string>('JWT_EXPIRES_IN') ?? '7d',
       ),

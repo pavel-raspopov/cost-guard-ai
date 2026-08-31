@@ -41,8 +41,23 @@ export class TelegramService {
   /** True when running outside Telegram or when initData auth failed. */
   readonly previewMode = this.previewSignal.asReadonly();
 
+  private readonly tokenSignal = signal<string | null>(null);
+  /**
+   * Session JWT — held **in memory only** (never persisted). Defense in depth
+   * for Telegram WebViews that block SameSite=Lax cookies cross-site: API calls
+   * from the Mini App attach it via `authHeaders()`. Lost on reload is fine —
+   * every launch re-runs `bootstrap()` with fresh signed initData.
+   */
+  readonly token = this.tokenSignal.asReadonly();
+
   private readonly statusSignal = signal<'connecting' | 'ready'>('connecting');
   readonly status = this.statusSignal.asReadonly();
+
+  /** Authorization headers for Mini App API calls (empty until authenticated). */
+  authHeaders(): Record<string, string> {
+    const token = this.tokenSignal();
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  }
 
   /** Detect the Telegram environment and establish a session (or preview mode). */
   async bootstrap(): Promise<void> {
@@ -58,7 +73,9 @@ export class TelegramService {
           withCredentials: true,
         }),
       );
-      this.userSignal.set(authResponseSchema.parse(res).user);
+      const parsed = authResponseSchema.parse(res);
+      this.userSignal.set(parsed.user);
+      this.tokenSignal.set(parsed.token);
       this.previewSignal.set(false);
       this.statusSignal.set('ready');
     } catch {
@@ -69,6 +86,7 @@ export class TelegramService {
   private enterPreviewMode(): void {
     this.userSignal.set(PREVIEW_USER);
     this.previewSignal.set(true);
+    this.tokenSignal.set(null);
     this.statusSignal.set('ready');
   }
 }
