@@ -4,31 +4,33 @@ Update **after** every feature. Status: `planned` → `shipped`. When shipping, 
 
 ## Shared primitives (`apps/web/src/app/shared/`)
 
-| Component         | Status  | Purpose                                        |
-| ----------------- | ------- | ---------------------------------------------- |
-| `cg-button`       | planned | primary/secondary/ghost variants (ui-rules.md) |
-| `cg-card`         | planned | surface panel w/ hairline + radius-lg          |
-| `cg-progress-bar` | planned | budget meter; accent→warn→danger by pct        |
-| `cg-badge`        | planned | plan-less status tags (Synced, Over, Manual)   |
-| `cg-money`        | planned | JetBrains Mono tabular USD/µUSD formatter span |
-| `cg-empty-state`  | planned | icon + copy + CTA                              |
-| `cg-chart-line`   | planned | hand-rolled SVG sparkline/area (accent series) |
-| `cg-chart-bars`   | planned | daily grouped bars (accent/danger)             |
-| `cg-table`        | planned | sortable table w/ zebra + numeric alignment    |
-| `cg-alert-ticker` | planned | top-bar severity ticker                        |
-| `cg-toast`        | planned | transient feedback (synced, saved)             |
-| `cg-dialog`       | planned | confirm/quick-entry modal (a11y)               |
+| Component         | Status  | Purpose                                        | Notes                                                            |
+| ----------------- | ------- | ---------------------------------------------- | ---------------------------------------------------------------- |
+| `cg-button`       | shipped | primary/secondary/ghost variants (ui-rules.md) | `button[cg-button]` attribute component, `variant` input          |
+| `cg-card`         | shipped | surface panel w/ hairline + radius-lg          | projects content                                                 |
+| `cg-progress-bar` | shipped | budget meter; accent→warn→danger by pct        | `value`/`max` (µUSD), semantic fill per DESIGN.md                 |
+| `cg-badge`        | shipped | plan-less status tags (Synced, Over, Manual)   | `tone` input                                                     |
+| `cg-money`        | shipped | JetBrains Mono tabular USD/µUSD formatter span | wraps `formatUsd`; the only sanctioned money display              |
+| `cg-empty-state`  | shipped | icon + copy + CTA                              | `icon`/`title`/`message` inputs, projected CTA                   |
+| `cg-chart-line`   | shipped | hand-rolled SVG sparkline/area (accent series) | µUSD points → normalized viewBox; no chart lib                   |
+| `cg-chart-bars`   | shipped | daily grouped bars (accent/danger)             | `CgChartBar[]` (value + semantic tone)                           |
+| `cg-alert-ticker` | shipped | top-bar severity ticker                        | `AlertTickerItem[]`; severity dot + uppercase label              |
+| `cg-table`        | planned | sortable table w/ zebra + numeric alignment    | top-models uses plain `<table>` for now                          |
+| `cg-toast`        | planned | transient feedback (synced, saved)             |                                                                  |
+| `cg-dialog`       | planned | confirm/quick-entry modal (a11y)               |                                                                  |
 
 ## Dashboard pages (`apps/web/src/app/dashboard/`)
 
-| Route                      | Component(s)                                                                                                 | Status  | Notes                                  |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------ | ------- | -------------------------------------- |
-| `/login`                   | login form                                                                                                   | planned | JWT cookie flow                        |
-| `/dashboard`               | overview: month vs budget hero, cg-chart-line (30d), top models table, subscriptions mini-list, alert ticker | planned | mock-data first per build-plan Phase 1 |
-| `/dashboard/usage`         | aggregates: cg-chart-bars by day, provider split, models table, manual-entry form, CSV export                | planned |                                        |
-| `/dashboard/subscriptions` | ledger table, add/edit dialog (price as $ input → µUSD), rollup card                                         | planned |                                        |
-| `/dashboard/budgets`       | budget list w/ progress, create/edit dialog (scope, period, limit, thresholds), alert history                | planned |                                        |
-| `/dashboard/settings`      | profile (email), provider connections (add/sync/remove), Telegram link card                                  | planned |                                        |
+| Route                      | Component(s)                                                                                                 | Status              | Notes                                                                |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------- | -------------------------------------------------------------------- |
+| `/login`                   | `pages/login.ts`                                                                                             | shipped             | zod client-side (`loginSchema`), mocked-service tests; wired to API  |
+| `/dashboard`               | `dashboard/layout.ts` (shell) + `overview.ts`                                                                | shipped (mock data) | hero month-vs-budget, 30d line chart, top models, subs mini-list     |
+| `/dashboard/usage`         | `dashboard/placeholder.ts`                                                                                   | placeholder          | Phase 2                                                              |
+| `/dashboard/subscriptions` | `dashboard/placeholder.ts`                                                                                   | placeholder          | Phase 3                                                              |
+| `/dashboard/budgets`       | `dashboard/placeholder.ts`                                                                                   | placeholder          | Phase 4                                                              |
+| `/dashboard/settings`      | `dashboard/placeholder.ts`                                                                                   | placeholder          | Phase 2                                                              |
+
+Auth: `auth/auth.service.ts` (signal store) + `auth/auth.guard.ts` (`/dashboard/**`, `returnUrl`).
 
 ## Telegram Mini App surface (`apps/web/src/app/telegram/`)
 
@@ -47,7 +49,7 @@ Update **after** every feature. Status: `planned` → `shipped`. When shipping, 
 
 | Route | Status  | Notes                                                                              |
 | ----- | ------- | ---------------------------------------------------------------------------------- |
-| `/`   | planned | hero (display clamp), feature grid, "open dashboard" CTA, stack/portfolio footnote |
+| `/`   | shipped | hero (display clamp), feature grid, "open dashboard" CTA — `pages/landing.ts`       |
 
 ---
 

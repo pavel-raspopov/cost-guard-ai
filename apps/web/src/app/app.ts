@@ -1,12 +1,11 @@
-import { Component, signal } from '@angular/core';
-import { formatUsd, usdToMicroUsd } from '@costguard/shared';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { RouterOutlet } from '@angular/router';
 
 @Component({
   selector: 'app-root',
-  styleUrl: './app.css',
-  templateUrl: './app.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RouterOutlet],
+  template: `<router-outlet />`,
 })
-export class App {
-  protected readonly title = signal('CostGuard AI');
-  protected readonly exampleSpend = signal(formatUsd(usdToMicroUsd('12.3401')));
-}
+export class App {}
+

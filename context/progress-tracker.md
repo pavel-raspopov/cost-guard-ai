@@ -6,9 +6,9 @@ Update this file after every completed feature. Any agent reading this should im
 
 ## Current Status
 
-**Phase:** Phase 1 — Auth + Shell — 02 Auth API **done** ✓
-**Last completed:** 02 Auth API (register/login/logout/me, argon2id + JWT httpOnly cookie, JwtAuthGuard, ZodValidationPipe, Swagger)
-**Next / open point:** Phase 1 — 03 Web shell
+**Phase:** Phase 1 — Auth + Shell — 02 Auth API **done** ✓ · 03 Web shell **done** ✓
+**Last completed:** 03 Web shell (landing + login, dashboard shell + Overview on mock data, cg-* primitives, AuthService signal store + authGuard; DESIGN.md design system via impeccable)
+**Next / open point:** Phase 1 — 04 Telegram Mini App shell
 
 ---
 
@@ -22,7 +22,7 @@ Update this file after every completed feature. Any agent reading this should im
 ### Phase 1 — Auth + Shell
 
 - [x] 02 Auth API
-- [ ] 03 Web shell
+- [x] 03 Web shell
 - [ ] 04 Telegram Mini App shell
 
 ### Phase 2 — Ledger (real data)
@@ -64,3 +64,4 @@ Update this file after every completed feature. Any agent reading this should im
 - Money unit: integer µUSD (micro-dollars); DB `numeric(18,6)`.
 - OpenRouter sync: snapshot-delta of `GET /api/v1/key` usage; idempotent via `dedupe_hash`.
 - 2026-08-31 **02 Auth API done.** `apps/api/src/modules/auth` (service/controller/module), `common/` (ZodValidationPipe per-route, JwtAuthGuard + `extractToken`, `@CurrentUser`, `types.ts`, `utils/duration.ts`), `db/db.module.ts` (`DB` token, `@Global`). JWT HS256 via `@nestjs/jwt` (no passport), secret `JWT_SECRET`, cookie `cg_token` httpOnly SameSite=Lax + Bearer fallback. Shared DTOs: `authUserSchema`/`authResponseSchema` in `libs/shared/dto.ts`. Tests 58 green repo-wide (api 27), typecheck/lint clean; live smoke: register 201/httpOnly → me 200 → me-no-cookie 401 → dup 409 → bad login 401 → login 200 → logout 200 → /docs 200. Plan: `docs/superpowers/plans/2026-08-31-auth-api.md`. Gotchas: consumers read built `@costguard/shared` dist (rebuild lib before consumer tests); a privacy-redaction layer can rewrite email literals in written files (construct emails at runtime in fixtures).
+- 2026-08-31 **03 Web shell done.** Shared primitives in `apps/web/src/app/shared/` (`cg-money/card/button/badge/progress-bar/empty-state/alert-ticker/chart-line/chart-bars`, barrel `index.ts`) — each with Vitest component tests. Pages: landing `/` (`pages/landing.ts`), login `/login` (`pages/login.ts`, zod client-side via `loginSchema`), dashboard shell (`dashboard/layout.ts` sidebar + ticker + user email/sign-out), Overview `/dashboard` (`dashboard/overview.ts` month-vs-budget hero, 30d `cg-chart-line`, top models, subscriptions mini-list) on typed mocks (`dashboard/mocks.ts`, µUSD ints, deterministic series); Usage/Subscriptions/Budgets/Settings → shared `dashboard/placeholder.ts` (route `data.phase`). Auth: `auth/auth.service.ts` signal store (`API_BASE_URL` token default `http://localhost:3000/api/v1`, `withCredentials`, zod-parsed) + `auth/auth.guard.ts` (restores via /me, redirects `/login?returnUrl`). **DESIGN.md** + `.impeccable/design.json` created via impeccable `document` scan mode (cross-linked from AGENTS.md/.clinerules; `ui-tokens.md` stays canonical). Tests 90 green repo-wide (web 34); typecheck/lint/ui:detect clean. Plan: `docs/superpowers/plans/2026-08-31-web-shell.md`. Gotcha: prod initial bundle 621kB > 500kB warning budget (raise budget or code-split at hardening, Phase 15).

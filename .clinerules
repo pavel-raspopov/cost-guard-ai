@@ -20,7 +20,7 @@ Cline-specific working rules for this repo. `AGENTS.md` and `context/*` are the 
 - **Angular:** standalone + zoneless (`provideZonelessChangeDetection`), signals for state, `@if/@for/@defer` control flow, `inject()` DI, `input()/output()`. No zone.js, no `*ngIf`, no legacy DI.
 - **NestJS:** ESM (`type: module`, `.js` suffixes), modular (controller/service/dto/spec per feature), zod validated via global `ZodValidationPipe`, Swagger on every endpoint.
 - **Money:** µUSD integers exclusively via `@costguard/shared` (`money.ts`). Dollar display only through `formatUsd`. No floats, no `toFixed` in apps.
-- **UI:** design tokens from `ui-tokens.md` only — no raw hex/palette classes; `font-num` + `tabular-nums` on all numbers; update `ui-registry.md` after components ship.
+- **UI:** design tokens from `ui-tokens.md` (canonical) + root `DESIGN.md` (impeccable mirror) only — no raw hex/palette classes; `font-num` + `tabular-nums` on all numbers; update `ui-registry.md` after components ship.
 - **DB:** schema only in `apps/api/src/db/schema.ts`; migrations via `drizzle-kit`; no raw SQL in app code.
 - **Secrets:** never write real keys/tokens into tracked files. `.env.example` is the only env contract.
 

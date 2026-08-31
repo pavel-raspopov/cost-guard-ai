@@ -120,7 +120,7 @@ Mirrors `context/project-brief.md`. Update `progress-tracker.md` after each item
 - [x] 00 Workspace
 - [x] 01 Database up
 - [x] 02 Auth API
-- [ ] 03 Web shell
+- [x] 03 Web shell
 - [ ] 04 Telegram Mini App shell
 - [ ] 05 Connections
 - [ ] 06 Usage aggregation API

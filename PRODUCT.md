@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-Angular 22 (standalone, signals, zoneless) + NestJS 12 (ESM) + PostgreSQL 17 + Drizzle ORM 0.45 + Tailwind CSS v4 + pnpm/Turborepo monorepo. Confirmed in `context/architecture.md`. Phase 0 foundation pending.
+Angular 22 (standalone, signals, zoneless) + NestJS 12 (ESM) + PostgreSQL 17 + Drizzle ORM 0.45 + Tailwind CSS v4 + pnpm/Turborepo monorepo. Confirmed in `context/architecture.md`. Build state is tracked in `context/progress-tracker.md` (Phase 1 in progress).
 
 ## Users
 

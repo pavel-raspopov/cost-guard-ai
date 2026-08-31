@@ -28,18 +28,19 @@ Read in this exact order before any implementation:
 2. context/project-overview.md
 3. context/architecture.md
 4. context/ui-tokens.md
-5. context/ui-rules.md
-6. context/ui-registry.md
-7. context/code-standards.md
-8. context/library-docs.md
-9. context/build-plan.md
-10. context/progress-tracker.md
+5. DESIGN.md (impeccable-portable design-system mirror; `ui-tokens.md` wins on conflict)
+6. context/ui-rules.md
+7. context/ui-registry.md
+8. context/code-standards.md
+9. context/library-docs.md
+10. context/build-plan.md
+11. context/progress-tracker.md
 
 `context/project-brief.md` is the single source of truth for product requirements. Do not contradict it.
 
 ## Rules That Never Change
 
-- Never hardcode hex values or raw Tailwind palette classes — use tokens from `context/ui-tokens.md`.
+- Never hardcode hex values or raw Tailwind palette classes — use tokens from `context/ui-tokens.md` (portable spec: root `DESIGN.md`).
 - Money is integer µUSD, only via `libs/shared/money.ts`. No float money anywhere.
 - All numeric UI uses `font-num` + `tabular-nums`.
 - Update `context/progress-tracker.md` and `context/ui-registry.md` after every feature.

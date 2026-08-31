@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-08-31T12:00:00.000Z",
+  "title": "Design System: CostGuard AI",
+  "extensions": {
+    "colorMeta": {
+      "bg":            { "role": "neutral",  "displayName": "Abyss Slate",        "canonical": "#0b1220", "tonalRamp": ["#020617", "#060b16", "#0b1220", "#101a2c", "#182338", "#202e47", "#334155", "#64748b"] },
+      "surface":       { "role": "neutral",  "displayName": "Ledger Surface",     "canonical": "#111a2c", "tonalRamp": ["#0b1220", "#0d1626", "#111a2c", "#182338", "#202e47", "#2a3a58", "#3b4d6f", "#64748b"] },
+      "surface-2":     { "role": "neutral",  "displayName": "Nested Surface",     "canonical": "#182338" },
+      "surface-3":     { "role": "neutral",  "displayName": "Active Surface",     "canonical": "#202e47" },
+      "border":        { "role": "neutral",  "displayName": "Hairline Border",    "canonical": "#243252", "tonalRamp": ["#101a2c", "#182338", "#243252", "#33425e", "#445476", "#5a6b8c", "#94a3b8", "#d3dae3"] },
+      "ink":           { "role": "neutral",  "displayName": "Ink",                "canonical": "#e6ecf5", "tonalRamp": ["#0f172a", "#1e293b", "#334155", "#475569", "#64748b", "#94a3b8", "#cbd5e1", "#e6ecf5"] },
+      "ink-2":         { "role": "neutral",  "displayName": "Ink 2",              "canonical": "#94a3b8" },
+      "ink-3":         { "role": "neutral",  "displayName": "Ink 3",              "canonical": "#64748b" },
+      "accent":        { "role": "primary",  "displayName": "Emerald Ledger Green", "canonical": "#10b981", "tonalRamp": ["#064e3b", "#065f46", "#047857", "#059669", "#10b981", "#34d399", "#6ee7b7", "#a7f3d0"] },
+      "accent-strong": { "role": "primary",  "displayName": "Accent Strong",      "canonical": "#34d399" },
+      "accent-soft":   { "role": "primary",  "displayName": "Accent Soft Fill",   "canonical": "#0b2b21" },
+      "warn":          { "role": "secondary", "displayName": "Ledger Amber",      "canonical": "#f59e0b", "tonalRamp": ["#78350f", "#92400e", "#b45309", "#d97706", "#f59e0b", "#fbbf24", "#fcd34d", "#fde68a"] },
+      "danger":        { "role": "secondary", "displayName": "Overspend Red",     "canonical": "#f87171", "tonalRamp": ["#7f1d1d", "#991b1b", "#b91c1c", "#dc2626", "#ef4444", "#f87171", "#fca5a5", "#fecaca"] },
+      "ok":            { "role": "secondary", "displayName": "Positive Delta Green", "canonical": "#34d399", "tonalRamp": ["#064e3b", "#065f46", "#047857", "#059669", "#10b981", "#34d399", "#6ee7b7", "#a7f3d0"] },
+      "info":          { "role": "secondary", "displayName": "Signal Sky",        "canonical": "#38bdf8", "tonalRamp": ["#0c4a6e", "#075985", "#0369a1", "#0284c7", "#0ea5e9", "#38bdf8", "#7dd3fc", "#bae6fd"] }
+    },
+    "typographyMeta": {
+      "display":  { "displayName": "Display",  "purpose": "Landing hero only; never inside the dashboard." },
+      "headline": { "displayName": "Headline", "purpose": "Card and section titles at compact dashboard scale." },
+      "body":     { "displayName": "Body",     "purpose": "Default UI text." },
+      "label":    { "displayName": "Label",    "purpose": "Uppercase eyebrows, tickers, column headers." },
+      "numeric":  { "displayName": "Numeric",  "purpose": "All money/figures — JetBrains Mono with tabular-nums (.num)." }
+    },
+    "shadows": [
+      { "name": "card", "value": "0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -12px rgb(0 0 0 / 0.5)", "purpose": "Resting cards and panels." },
+      { "name": "pop",  "value": "0 0 0 1px var(--border), 0 16px 40px -16px rgb(0 0 0 / 0.6)", "purpose": "Overlays: dialogs, menus, popovers." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Emerald fill for the main action of a view; at most one per view region.",
+      "html": "<button class=\"ds-btn-primary\">Open dashboard</button>",
+      "css": ".ds-btn-primary { background: var(--color-accent, #10b981); color: #0b1220; font-family: Inter, system-ui, sans-serif; font-weight: 500; font-size: 0.875rem; padding: 12px 16px; border: none; border-radius: 10px; cursor: pointer; transition: background 0.15s; } .ds-btn-primary:hover { background: var(--color-accent-strong, #34d399); } .ds-btn-primary:focus-visible { outline: 2px solid var(--color-accent, #10b981); outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Nested-surface button with hairline border for secondary actions.",
+      "html": "<button class=\"ds-btn-secondary\">Add budget</button>",
+      "css": ".ds-btn-secondary { background: var(--color-surface-2, #182338); color: var(--color-ink, #e6ecf5); font-family: Inter, system-ui, sans-serif; font-weight: 500; font-size: 0.875rem; padding: 12px 16px; border: 1px solid var(--color-border, #243252); border-radius: 10px; cursor: pointer; transition: background 0.15s; } .ds-btn-secondary:hover { background: var(--color-surface-3, #202e47); } .ds-btn-secondary:focus-visible { outline: 2px solid var(--color-accent, #10b981); outline-offset: 2px; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Borderless quiet action; fills on hover.",
+      "html": "<button class=\"ds-btn-ghost\">Dismiss</button>",
+      "css": ".ds-btn-ghost { background: transparent; color: var(--color-ink-2, #94a3b8); font-family: Inter, system-ui, sans-serif; font-weight: 500; font-size: 0.875rem; padding: 12px 16px; border: none; border-radius: 10px; cursor: pointer; transition: background 0.15s, color 0.15s; } .ds-btn-ghost:hover { background: var(--color-surface-2, #182338); color: var(--color-ink, #e6ecf5); } .ds-btn-ghost:focus-visible { outline: 2px solid var(--color-accent, #10b981); outline-offset: 2px; }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "The default data container: surface panel, hairline border, ambient card shadow, 20px padding.",
+      "html": "<div class=\"ds-card\"><p class=\"ds-card-label\">Month vs budget</p><p class=\"ds-card-value\">$128.40</p><p class=\"ds-card-copy\">62% of the $206.00 monthly limit</p></div>",
+      "css": ".ds-card { background: var(--color-surface, #111a2c); color: var(--color-ink, #e6ecf5); border: 1px solid var(--color-border, #243252); border-radius: 14px; padding: 20px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -12px rgb(0 0 0 / 0.5); font-family: Inter, system-ui, sans-serif; } .ds-card-label { font-size: 0.75rem; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-ink-3, #64748b); margin: 0; } .ds-card-value { font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; font-size: 1.5rem; font-weight: 500; color: var(--color-accent, #10b981); margin: 8px 0 0; } .ds-card-copy { font-size: 0.875rem; color: var(--color-ink-2, #94a3b8); margin: 8px 0 0; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input-text",
+      "description": "Nested-surface field; accent border + focus ring on focus.",
+      "html": "<input class=\"ds-input\" type=\"email\" placeholder=\"[EMAIL]\" />",
+      "css": ".ds-input { background: var(--color-surface-2, #182338); color: var(--color-ink, #e6ecf5); font-family: Inter, system-ui, sans-serif; font-size: 0.875rem; padding: 12px; border: 1px solid var(--color-border, #243252); border-radius: 10px; width: 100%; transition: border-color 0.15s; } .ds-input::placeholder { color: var(--color-ink-3, #64748b); } .ds-input:focus-visible { outline: 2px solid var(--color-accent, #10b981); outline-offset: 2px; border-color: var(--color-accent, #10b981); }"
+    },
+    {
+      "name": "Progress Meter",
+      "kind": "custom",
+      "refersTo": "cg-progress-bar",
+      "description": "Budget spend meter; fill is semantic: accent near threshold, warn ~80%, danger at/over 100%.",
+      "html": "<div class=\"ds-meter\" role=\"progressbar\" aria-valuenow=\"62\" aria-valuemin=\"0\" aria-valuemax=\"100\"><div class=\"ds-meter-fill\" style=\"width: 62%\"></div></div>",
+      "css": ".ds-meter { background: var(--color-surface-2, #182338); border-radius: 8px; height: 8px; width: 100%; overflow: hidden; } .ds-meter-fill { height: 100%; background: var(--color-accent, #10b981); border-radius: 8px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Precise Ledger",
+    "overview": "CostGuard AI looks like a good CFO's dashboard: calm, precise, decisive. Cool dark slate surfaces give a quiet, focused ground; a single emerald accent marks health and action; every number sits in tabular monospace so columns of micro-dollar amounts align into a readable ledger. Density is comfortable, not cramped — data-first cards with generous 20px padding, hairline borders instead of heavy chrome. There are no gradients, no purple 'AI' tropes, no neon: money software earns trust through restraint.",
+    "keyCharacteristics": [
+      "Dark-first (light theme is a full token swap, not an afterthought)",
+      "One accent (emerald) with strict semantic meaning",
+      "All figures in JetBrains Mono with tabular-nums",
+      "Hairline 1px borders + layered ambient shadows; nothing glows",
+      "Compact dashboard headings; the big display scale is landing-page-only"
+    ],
+    "rules": [
+      { "name": "The One-Accent Rule", "body": "Emerald is the only accent. Its rarity is the point — it marks under-budget health and primary actions, never decoration.", "section": "colors" },
+      { "name": "The Semantic-Only Rule", "body": "Green, amber, and red appear only with financial meaning (healthy / crossing / overspend or error). Never use them for flair, illustration, or random variety.", "section": "colors" },
+      { "name": "The Tabular Ledger Rule", "body": "Every number renders in JetBrains Mono with font-variant-numeric: tabular-nums. Digits must align vertically in any column, any row.", "section": "typography" },
+      { "name": "The Hairline-First Rule", "body": "Separation starts with a 1px var(--border) hairline. Shadows only ever add ambient depth on top; never draw a borderless floating surface.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do reference design tokens (bg-*, surface-*, ink-*, accent*) in every component — never raw hex.",
+      "Do put every number in .num (JetBrains Mono + tabular-nums).",
+      "Do keep green/amber/red strictly semantic (The Semantic-Only Rule).",
+      "Do use the compact heading scale inside the dashboard; save the display clamp for the landing hero."
+    ],
+    "donts": [
+      "Don't add a second accent or decorative color; gradients and purple 'AI' styling are banned.",
+      "Don't glow, neon, or color shadows; depth is hairline + ambient shadow only.",
+      "Don't format money outside formatUsd / @costguard/shared (integer µUSD in, string out; no floats, no toFixed in app code).",
+      "Don't introduce new components without a cg- prefix, a Vitest component test, and a ui-registry.md entry."
+    ]
+  }
+}
