@@ -43,8 +43,10 @@ Read in this exact order before any implementation:
 - Never hardcode hex values or raw Tailwind palette classes — use tokens from `context/ui-tokens.md` (portable spec: root `DESIGN.md`).
 - Money is integer µUSD, only via `libs/shared/money.ts`. No float money anywhere.
 - All numeric UI uses `font-num` + `tabular-nums`.
+- Angular `angularCompilerOptions.strict` stays ON (`strictTemplates`) — template type errors are compile errors, not runtime surprises.
 - Update `context/progress-tracker.md` and `context/ui-registry.md` after every feature.
 - Before any third-party library — load its installed skill (if any), then read `context/library-docs.md`.
+- **User-visible features are "done" only after live browser verification** (puppeteer: real clicks, unhappy path, console sweep) and contract tests asserting API responses against the shared zod schemas — see the verification-before-completion skill's "verification ladder".
 - If the same problem persists after one corrective prompt — stop immediately and run `/recover`.
 - Angular: zoneless + signals + new control flow only. NestJS: ESM + modular (DTO→service→repository). Drizzle: schema in `apps/api/src/db/schema.ts`, migrations via drizzle-kit.
 - Never commit `.env`, real API keys, or secrets.

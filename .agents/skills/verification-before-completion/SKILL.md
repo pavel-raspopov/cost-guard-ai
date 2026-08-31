@@ -114,6 +114,41 @@ From 24 failure memories:
 - Time wasted on false completion → redirect → rework
 - Violates: "Honesty is a core value. If you lie, you'll be replaced."
 
+## Live Verification (real browser) — mandatory for user-visible features
+
+Unit tests, typecheck and lint verify layers **in isolation**. The bugs that
+reach users live in the seams between layers. This repo learned that the hard
+way: a dead CSS pipeline, a submit button that couldn't submit, an `/auth/me`
+response that failed the client's zod parse, and placeholder pages that threw
+at runtime — all invisible to green tests. For any feature with a user-visible
+surface, climb the full ladder before claiming "done":
+
+**The verification ladder:**
+1. **Unit/component tests** — logic in isolation (already the norm).
+2. **Contract tests** — API responses asserted against the *shared zod schema*
+   the client parses with (not just HTTP status codes). HTTP error mocks must
+   use the real rejection shape (`HttpErrorResponse` body on `.error`), never
+   `new Error(...)`. Form tests must click the real submit button, not
+   dispatch synthetic events.
+3. **Artifact probes** — after build, assert on the *emitted output*, not the
+   inputs (see `.github/scripts/stylesheet-probe.mjs` for the pattern: compiled
+   utilities present, no raw directives).
+4. **Live run** — drive the real UI in headless Chromium (puppeteer is
+   available via impeccable's toolchain; Chromium is cached) through the
+   feature's happy path AND at least one unhappy path:
+   - click the real elements the user clicks;
+   - assert DOM outcomes (navigation, visible alerts, rendered text);
+   - sweep the browser console — zero unexpected errors (expected probes, e.g.
+     the auth guard's 401 restore while logged out, are documented exclusions);
+   - verify persistence interactions (reload keeps state) where applicable.
+
+**Honesty rules:**
+- "Verified visually" may only be claimed from an *executed* browser session
+  or explicit user confirmation — never assumed from green tests.
+- Distinguish agent-executed checks from user-attended checks in session notes.
+- Keep the throwaway e2e probe patterns (start servers detached, poll
+  readiness, filter expected console noise) — see skill-observations #10.
+
 ## When To Apply
 
 **ALWAYS before:**

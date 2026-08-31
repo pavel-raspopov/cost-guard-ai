@@ -28,7 +28,11 @@ Cline-specific working rules for this repo. `AGENTS.md` and `context/*` are the 
 
 - `writing-plans` → save plan to `docs/superpowers/plans/<YYYY-MM-DD>-<feature>.md`
 - Build UI with mock data first (when applicable) → verify visually → wire logic
-- Re-run `pnpm test` + `pnpm typecheck` + `pnpm lint` before "done"
+- **Verification ladder before "done"** (see verification-before-completion skill):
+  1. `pnpm test` + `pnpm typecheck` + `pnpm lint`
+  2. `pnpm build` + artifact probes (emitted output assertions, e.g. stylesheet probe)
+  3. **Live verification** for user-visible features: headless-puppeteer pass over the real UI — happy path + one unhappy path, real clicks (no synthetic submit events), console sweep, reload/persistence where applicable. "Verified visually" only from an executed session or explicit user confirmation.
+- **Contract tests:** API endpoints whose responses the client zod-parses must have specs asserting the response shape against the shared schema (status codes alone are not contracts); HTTP error mocks use the `HttpErrorResponse` shape (`{ error: { message } }`), never `new Error(...)`
 - **One commit per feature.** Do the TDD red/green cycles uncommitted; at "done", deliver everything as a single `feat(<scope>): <feature>` commit (plus the tracker/memory update, either in the same commit or one `chore(memory)` commit). Squash intermediate commits if any were made.
 - After every feature: update `context/progress-tracker.md`, `context/ui-registry.md`, and `memory.md` (via `/remember save` before commits)
 
