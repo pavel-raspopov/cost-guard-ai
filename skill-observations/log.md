@@ -37,6 +37,13 @@
 **Improvement:** Share a holder object across the describe block (`const authMock = { login: vi.fn() }` → `useValue: authMock`) and swap individual methods per test (`authMock.login = vi.fn()...`). For services that navigate on logout, guard `router.navigateByUrl` in try/catch or provide a dummy route in the test router.
 **Principle:** Mock identity captured at provider-creation time is frozen — mutate the captured object, not the variable.
 
+### Observation 6: Privacy-redaction layer also rewrites tool DISPLAY output, not just files
+**Status:** OPEN
+**Type:** environment / harness (Cline on Windows, 2026-08-31, cost-guard-ai)
+**Issue:** While writing `apps/web/src/app/telegram/telegram.service.spec.ts`, `read_files` displayed `auth_date=[PHONE]` for a line whose on-disk bytes actually contained the numeric literal (`auth_date=1756000000` — verified with a boolean regex probe via `node -e`). The display-layer redaction made the file look corrupted when it was not, and cost a wasted edit attempt (editor "text not found" because old_text was built from the redacted display).
+**Improvement:** When a written literal looks redacted in tool output, verify the disk content with a probe that does not print the literal (e.g. `node -e "...console.log(/regex/.test(s), s.includes('PLACEHOLDER'))"`) before attempting repairs; prefer runtime-constructed values for sensitive-shaped literals in files (extends observation #1).
+**Principle:** Treat every tool output as potentially redacted — verify on-disk state with non-printing boolean probes before editing or concluding corruption.
+
 ## Resolved observations
 
 (none yet)

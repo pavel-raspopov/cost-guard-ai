@@ -1,0 +1,60 @@
+import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { eq } from 'drizzle-orm';
+import { parse, validate } from '@telegram-apps/init-data-node';
+import { DB } from '../../db/db.module.js';
+import type { Db } from '../../db/client.js';
+import { users, type User } from '../../db/schema.js';
+import type { AuthSessionUser } from '../auth/auth.service.js';
+
+/**
+ * initData TTL in seconds. Telegram re-signs initData on every Mini App launch,
+ * so the default 1-day freshness window of the library is appropriate.
+ */
+const INIT_DATA_MAX_AGE_SECONDS = 86_400;
+
+/**
+ * Validates Mini App initData server-side and upserts a telegram-only user.
+ * The HMAC in `initData` is computed with the bot token, which never leaves
+ * the server — a client cannot forge or replay-stale data past this window.
+ */
+@Injectable()
+export class TelegramService {
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    private readonly config: ConfigService,
+  ) {}
+
+  async authenticate(rawInitData: string): Promise<AuthSessionUser> {
+    const botToken = this.config.getOrThrow<string>('TELEGRAM_BOT_TOKEN');
+    try {
+      validate(rawInitData, botToken, { expiresIn: INIT_DATA_MAX_AGE_SECONDS });
+    } catch {
+      throw new UnauthorizedException('Invalid or expired Telegram initData');
+    }
+    const initData = parse(rawInitData);
+    if (!initData.user) {
+      throw new UnauthorizedException('Telegram initData contains no user');
+    }
+    const existing = await this.db.query.users.findFirst({
+      where: eq(users.telegramUserId, initData.user.id),
+    });
+    if (existing) {
+      return this.toSessionUser(existing);
+    }
+    const [row] = await this.db
+      .insert(users)
+      .values({ telegramUserId: initData.user.id })
+      .returning();
+    return this.toSessionUser(row);
+  }
+
+  private toSessionUser(row: User): AuthSessionUser {
+    return {
+      id: row.id,
+      email: row.email,
+      currency: row.currency,
+      timezone: row.timezone,
+    };
+  }
+}

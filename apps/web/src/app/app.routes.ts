@@ -5,6 +5,8 @@ import { Overview } from './dashboard/overview';
 import { Placeholder } from './dashboard/placeholder';
 import { Landing } from './pages/landing';
 import { LoginPage } from './pages/login';
+import { TodayPage } from './telegram/pages/today';
+import { TelegramShell } from './telegram/shell';
 
 export const routes: Routes = [
   { path: '', component: Landing, title: 'CostGuard AI — The Precise Ledger' },
@@ -27,6 +29,25 @@ export const routes: Routes = [
         title: 'Subscriptions — CostGuard AI',
         data: { phase: 'Phase 3' },
       },
+      {
+        path: 'budgets',
+        component: Placeholder,
+        title: 'Budgets — CostGuard AI',
+        data: { phase: 'Phase 4' },
+      },
+      {
+        path: 'settings',
+        component: Placeholder,
+        title: 'Settings — CostGuard AI',
+        data: { phase: 'Phase 2' },
+      },
+    ],
+  },
+  {
+    path: 'telegram',
+    component: TelegramShell,
+    children: [
+      { path: '', component: TodayPage, title: 'Today — CostGuard AI' },
       {
         path: 'budgets',
         component: Placeholder,

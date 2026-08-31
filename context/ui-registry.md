@@ -34,12 +34,14 @@ Auth: `auth/auth.service.ts` (signal store) + `auth/auth.guard.ts` (`/dashboard/
 
 ## Telegram Mini App surface (`apps/web/src/app/telegram/`)
 
-| Route       | Component(s)                                                                    | Status  | Notes         |
-| ----------- | ------------------------------------------------------------------------------- | ------- | ------------- |
-| `/telegram` | `initTelegramWebApp` bootstrap + `/telegram/auth` → JWT                         | planned | before any UI |
-| Today       | hero card "month spend vs budget", mini progress, top-3 spenders, quick-add FAB | planned |               |
-| Budgets     | list w/ cg-progress-bar + dropdown to open in web                               | planned |               |
-| Add         | quick manual entry (amount, provider/model, note)                               | planned |               |
+| Route              | Component(s)                                                                                     | Status              | Notes                                                                            |
+| ------------------ | ------------------------------------------------------------------------------------------------ | ------------------- | -------------------------------------------------------------------------------- |
+| `/telegram`        | `telegram/shell.ts` (header + preview banner + bottom nav) + `telegram.service.ts` + `telegram-sdk.ts` | shipped (mock data) | `TELEGRAM_SDK` adapter (`isTMA`→`init`→`retrieveRawInitData`), initData → `/telegram/auth`, preview mode outside TG |
+| `/telegram` (Today) | `telegram/pages/today.ts` — hero card + `cg-progress-bar` + recent usage                         | shipped (mock data) | deterministic µUSD mocks (`telegram/mocks.ts`); Budgets/Settings → `dashboard/placeholder.ts` |
+| Budgets            | bottom-nav tab → placeholder                                                                     | placeholder         | Phase 4                                                                          |
+| Settings           | bottom-nav tab → placeholder                                                                     | placeholder         | Phase 2                                                                          |
+
+API: `apps/api/src/modules/telegram/` — `POST /telegram/auth` validates initData HMAC server-side (`@telegram-apps/init-data-node`), upserts user by `telegram_user_id`, sets httpOnly `cg_token` (reuses `AuthService.signSession`).
 
 ## Bot surface (API-driven, no UI components)
 

@@ -1,6 +1,29 @@
 # Memory — CostGuard AI session log
 
-Last updated: 2026-08-31 (Session 7)
+Last updated: 2026-08-31 (Session 8)
+
+## Session 8 — Phase 1: 04 Telegram Mini App shell (2026-08-31)
+
+### What was built
+
+- **04 Telegram Mini App shell complete & verified.** Plan: `docs/superpowers/plans/2026-08-31-telegram-mini-app-shell.md` (single feat commit).
+  - **API** `apps/api/src/modules/telegram/` (module/controller/service/spec): `POST /telegram/auth` — zod DTO via existing `telegramAuthSchema` (`libs/shared/dto.ts`), service validates raw initData server-side with `@telegram-apps/init-data-node` (`validate` with 86400s expiry + `parse`), upserts telegram-only user by `telegram_user_id` (no migration — column existed), reuses `AuthService.signSession` (TelegramModule imports AuthModule), sets httpOnly `cg_token` + `authResponseSchema` body. Registered in `app.module.ts`.
+  - **Web** `apps/web/src/app/telegram/`: `telegram-sdk.ts` (`TELEGRAM_SDK` InjectionToken adapter — `isTMA()` → `init()` → `retrieveRawInitData()`, SDK imported **lazily** via dynamic import), `telegram.service.ts` signal store (`bootstrap()` → initData auth or preview mode with exported `PREVIEW_USER`), `shell.ts` (compact header + preview-mode banner + sticky bottom nav, 3 tabs), `pages/today.ts` (Today hero: todaySpend big number, month-vs-budget `cg-progress-bar`, recent usage list) on deterministic µUSD mocks (`mocks.ts`). Routes `/telegram{/budgets,/settings}` — Budgets/Settings reuse `dashboard/placeholder.ts`; no authGuard (TelegramService owns the session).
+- Gates: root `pnpm test` green (api 32, web 44), typecheck 4/4, lint 0 errors, `pnpm ui:detect` exit 0, web prod build passes (initial bundle now 628kB vs 500kB warning — known, deferred to Phase 15).
+- Live smoke (Postgres up, API + dev-only bot token env var): hand-signed initData → 200 + httpOnly `cg_token` + email-null user; re-auth idempotent (no dup user); tampered hash → 401. Smoke script deleted afterward.
+
+### Problems solved (new gotchas — see `skill-observations/log.md` #6)
+
+- **Static `import '@telegram-apps/sdk'` breaks the Angular vitest pipeline** ("BrowserXhr needs JIT compiler") — keep the SDK behind an InjectionToken adapter and load it with dynamic `import()` inside the adapter method (also keeps it out of test graphs); made `detect()` async.
+- **`pnpm --filter @costguard/web exec vitest run <path>` fails repo-wide** (same JIT error even on existing specs) — use `pnpm -C apps/web test` or root `pnpm test` (turbo).
+- **Async SDK detect ⇒ HTTP request lands one microtask later in specs** — flush with `await new Promise(r => setTimeout(r, 0))` before `HttpTestingController.expectOne`, else "found none" + cascading "cannot configure test module" on the next test.
+- **Privacy-redaction layer also rewrites tool display output** — `read_files` showed `auth_date=[PHONE]` though disk had the numeric literal; verify with non-printing boolean probes (`/regex/.test(s)`) before "repairing".
+
+### Next session starts with
+
+- **Phase 2 — 05 Connections**: settings card (add OpenRouter key, label, sync now, status); logic: encrypt store (AES-256-GCM, `ENCRYPTION_KEY`), first sync via `GET /api/v1/key` usage snapshot, `USAGE_SYNC_CRON` schedule.
+- Reuse: `dashboard/settings` placeholder route exists; mock-first UI; `provider_connections` table already in schema.
+- Postgres start: `docker compose -f infra/docker/compose.yml up -d postgres` (host 5433).
 
 ## Session 7 — Phase 1: 03 Web shell + DESIGN.md (2026-08-31)
 
