@@ -72,7 +72,15 @@
 **Improvement:** For browser e2e: start servers with `Start-Process` (detached) in one short command; poll readiness in a second; resolve transitive tools via `createRequire('<pnpm-home>/<pkg>/package.json')`; when serving on a non-default port, restart the API with `PUBLIC_WEB_URL` overridden (loadEnvFile does not override existing env); kill by `Get-NetTCPConnection -LocalPort …` and delete probe scripts in the same session.
 **Principle:** Long-running verification targets need detached setup + short polling steps, and environment mismatches (ports, origins) must be ruled out before blaming the code.
 
+### Observation 11: /auth/me returned the JWT payload shape, not the session user — hard refresh logged users out
+**Status:** OPEN
+**Type:** API contract / Angular (2026-08-31, cost-guard-ai)
+**Issue:** `JwtAuthGuard` sets `req.user` from the JWT payload (`{ id, email }`), and `AuthController.me()` returned that object as-is. The web client's `AuthService.me()` zod-parses the response with the shared `authUserSchema`, which requires `currency` and `timezone` — so on session restore (hard refresh) the parse threw, `catchError(() => of(null))` swallowed it, and the guard bounced the user to /login while the httpOnly cookie stayed valid. Invisible in tests: the controller spec asserted the wrong shape (`{ id, email }`), and the swallowed error left the console clean.
+**Improvement:** (1) Endpoints whose consumers zod-validate against shared schemas must be contract-tested against those schemas, not just HTTP status — the spec asserted the buggy shape, cementing it. (2) Guard-built identities are claims, not users: resolve the full user from the DB where the client contract requires it. (3) `catchError(() => of(null))` in session-restore paths hides contract drift — consider logging unexpected (non-401) errors before mapping to null.
+**Principle:** A silent mapper between two contracts is the most dangerous line of code in a client-server app — test the shape, not just the status code.
+
 ## Resolved observations
 
 (none yet)
+
 

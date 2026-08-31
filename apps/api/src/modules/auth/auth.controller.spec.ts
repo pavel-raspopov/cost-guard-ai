@@ -5,6 +5,7 @@ import { Test } from '@nestjs/testing';
 import type { Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
+import type { AuthSessionUser } from './auth.service.js';
 import { AuthService } from './auth.service.js';
 import { AuthController } from './auth.controller.js';
 
@@ -21,11 +22,16 @@ describe('AuthController (e2e, mocked service)', () => {
   let server: Server;
   let jwtService: JwtService;
 
-  const authServiceMock = {
+  const authServiceMock: {
+    register: ReturnType<typeof vi.fn>;
+    validateUser: ReturnType<typeof vi.fn>;
+    signSession: ReturnType<typeof vi.fn>;
+    findById: ReturnType<typeof vi.fn<() => Promise<AuthSessionUser | null>>>;
+  } = {
     register: vi.fn(async () => SESSION_USER),
     validateUser: vi.fn(async () => SESSION_USER),
     signSession: vi.fn(async () => 'signed-token-value'),
-    findById: vi.fn(async () => SESSION_USER),
+    findById: vi.fn(async (): Promise<AuthSessionUser | null> => SESSION_USER),
   };
 
   beforeAll(async () => {
@@ -96,7 +102,7 @@ describe('AuthController (e2e, mocked service)', () => {
     await request(server).get('/auth/me').expect(401);
   });
 
-  it('GET /auth/me returns the authenticated user with a valid cookie', async () => {
+  it('GET /auth/me returns the full authenticated user with a valid cookie', async () => {
     const token = await jwtService.signAsync({
       sub: SESSION_USER.id,
       email: EMAIL,
@@ -105,7 +111,26 @@ describe('AuthController (e2e, mocked service)', () => {
       .get('/auth/me')
       .set('Cookie', `cg_token=${token}`)
       .expect(200);
-    expect(res.body).toEqual({ id: SESSION_USER.id, email: EMAIL });
+    // Full shape — the web client zod-parses this on session restore; a
+    // payload-only { id, email } body breaks hard-refresh restores.
+    expect(res.body).toEqual({
+      id: SESSION_USER.id,
+      email: EMAIL,
+      currency: 'usd',
+      timezone: 'UTC',
+    });
+  });
+
+  it('GET /auth/me returns 401 when the session user no longer exists', async () => {
+    authServiceMock.findById.mockResolvedValueOnce(null);
+    const token = await jwtService.signAsync({
+      sub: SESSION_USER.id,
+      email: EMAIL,
+    });
+    await request(server)
+      .get('/auth/me')
+      .set('Cookie', `cg_token=${token}`)
+      .expect(401);
   });
 
   it('POST /auth/logout clears the session cookie', async () => {

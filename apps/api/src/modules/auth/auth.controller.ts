@@ -5,6 +5,7 @@ import {
   HttpCode,
   Post,
   Res,
+  UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -12,6 +13,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import {
   authResponseSchema,
+  authUserSchema,
   loginSchema,
   registerSchema,
   type AuthResponse,
@@ -24,6 +26,7 @@ import { AUTH_COOKIE, JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
 import { SESSION_COOKIE_BASE } from '../../common/utils/session-cookie.js';
 import { parseDurationMs } from '../../common/utils/duration.js';
+import type { AuthUser as Identity } from '../../common/types.js';
 import { AuthService, type AuthSessionUser } from './auth.service.js';
 
 @ApiTags('auth')
@@ -66,8 +69,25 @@ export class AuthController {
   @Get('me')
   @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Current authenticated user' })
-  me(@CurrentUser() user: AuthUser): AuthUser {
-    return user;
+  async me(
+    @CurrentUser() identity: Identity | undefined,
+  ): Promise<AuthUser> {
+    if (!identity) {
+      throw new UnauthorizedException('Missing authentication token');
+    }
+    // The JWT payload only carries { sub, email } — resolve the full session
+    // user so the response matches the shared authUserSchema (currency,
+    // timezone). The web client zod-parses this on session restore.
+    const user = await this.authService.findById(identity.id);
+    if (!user) {
+      throw new UnauthorizedException('Session user no longer exists');
+    }
+    return authUserSchema.parse({
+      id: user.id,
+      email: user.email,
+      currency: user.currency,
+      timezone: user.timezone,
+    });
   }
 
   private async startSession(
