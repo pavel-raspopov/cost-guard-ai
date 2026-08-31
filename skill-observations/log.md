@@ -16,6 +16,13 @@
 **Improvement:** When adding exports to a workspace lib, rebuild the lib before running consumer tests; or run through turbo (`pnpm test` at root) which orders `build` → `test` via dependsOn. Log the "shared lib changed → rebuild" step explicitly in feature plans.
 **Principle:** In prebuilt-package workspaces, source edits are invisible to consumers until the package build pipeline runs.
 
+### Observation 3: User prefers one commit per feature
+**Status:** OPEN (preference applied in-session per explicit user request)
+**Type:** user-preference / workflow (Cline, 2026-08-31, cost-guard-ai)
+**Issue:** Session 6 (02 Auth API) produced 8 granular commits (plan, pipe, guard, service, endpoints, fix, docs, memory). User: "one commit per feature is enough".
+**Improvement:** Keep red/green TDD cycles uncommitted and deliver a feature as a single `feat(<scope>): <feature>` commit at "done" (tracker/memory update may ride along or be one `chore(memory)` commit). Rule added to `.clinerules` §4; existing unpushed commits squashed.
+**Principle:** Match commit granularity to the project's delivery convention (feature-level here), not to the agent's internal task steps.
+
 ## Resolved observations
 
 (none yet)

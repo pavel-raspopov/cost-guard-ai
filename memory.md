@@ -6,7 +6,7 @@ Last updated: 2026-08-31 (Session 6)
 
 ### What was built
 
-- **02 Auth API complete & verified.** Plan: `docs/superpowers/plans/2026-08-31-auth-api.md` (TDD, task-per-commit).
+- **02 Auth API complete & verified.** Plan: `docs/superpowers/plans/2026-08-31-auth-api.md` (TDD; delivered as a **single feature commit** — see user preference below; session originally made 8 granular commits, squashed pre-push).
   - `libs/shared/src/dto.ts`: added `authUserSchema`/`AuthUser`, `authResponseSchema`/`AuthResponse` (+ `dto.spec.ts`; `registerSchema`/`loginSchema` already existed).
   - `apps/api/src/common/`: `pipes/zod-validation.pipe.ts` (per-route `@Body(new ZodValidationPipe(schema))` — zod schemas can't ride `APP_PIPE` metadata), `guards/jwt-auth.guard.ts` (+ `extractToken`, `AUTH_COOKIE='cg_token'`), `decorators/current-user.decorator.ts`, `types.ts` (`AuthUser`), `utils/duration.ts` (`parseDurationMs/Seconds` — needed because `JwtModuleOptions.expiresIn` wants `StringValue | number`, not plain string).
   - `apps/api/src/db/db.module.ts`: `@Global` `DbModule`, `DB` Symbol token wrapping `db` from `client.ts` — services inject via `@Inject(DB)` and stay unit-testable (mock db object, no DB in CI-less tests).
@@ -30,6 +30,7 @@ Last updated: 2026-08-31 (Session 6)
 
 - None blocking. CSRF double-submit deferred to Phase 15 hardening (cookie is SameSite=Lax; CORS locked to `PUBLIC_WEB_URL`).
 - **Decision (user):** no per-feature review for 02; one `feature-review` pass deferred to end of Phase 1 (after 03 Web shell + 04 Mini App shell), when auth is exercised end-to-end by real clients.
+- **Decision (user):** **one commit per feature** going forward — TDD cycles stay uncommitted, single `feat` commit at "done"; `.clinerules` §4 updated accordingly. The 8 unpushed session commits were squashed into one.
 
 ---
 

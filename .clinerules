@@ -29,6 +29,7 @@ Cline-specific working rules for this repo. `AGENTS.md` and `context/*` are the 
 - `writing-plans` → save plan to `docs/superpowers/plans/<YYYY-MM-DD>-<feature>.md`
 - Build UI with mock data first (when applicable) → verify visually → wire logic
 - Re-run `pnpm test` + `pnpm typecheck` + `pnpm lint` before "done"
+- **One commit per feature.** Do the TDD red/green cycles uncommitted; at "done", deliver everything as a single `feat(<scope>): <feature>` commit (plus the tracker/memory update, either in the same commit or one `chore(memory)` commit). Squash intermediate commits if any were made.
 - After every feature: update `context/progress-tracker.md`, `context/ui-registry.md`, and `memory.md` (via `/remember save` before commits)
 
 ## 5. Failure protocol
