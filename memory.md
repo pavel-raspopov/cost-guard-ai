@@ -1,6 +1,38 @@
 # Memory — CostGuard AI session log
 
-Last updated: 2026-08-31 (Session 6)
+Last updated: 2026-08-31 (Session 7)
+
+## Session 7 — Phase 1: 03 Web shell + DESIGN.md (2026-08-31)
+
+### What was built
+
+- **03 Web shell complete & verified.** Plan: `docs/superpowers/plans/2026-08-31-web-shell.md` (single feat commit).
+  - **DESIGN.md** (repo root) + `.impeccable/design.json` (schemaVersion 2) via impeccable `document` scan mode: frontmatter tokens (15 colors, 5 typography roles, radius, spacing grid, card component), 8 canonical sections, Named Rules (One-Accent / Semantic-Only / Tabular Ledger / Hairline-First), 6 self-contained sidecar components, narrative mapping. `context/ui-tokens.md` stays canonical; DESIGN.md cross-linked from `AGENTS.md` read-order + "never hardcode" rule and `.clinerules` §3. PRODUCT.md refreshed (stale "Phase 0 pending" line).
+  - `apps/web/src/app/shared/`: 9 primitives, barrel `index.ts` — `cg-money` (wraps `formatUsd`), `cg-card`, `cg-button` (`button[cg-button]` attr component, primary/secondary/ghost), `cg-badge` (tones), `cg-progress-bar` (accent→warn@80%→danger@100%), `cg-empty-state`, `cg-alert-ticker` (`AlertTickerItem[]`), `cg-chart-line` + `cg-chart-bars` (hand-rolled SVG, µUSD in, no chart lib). Each with Vitest component tests.
+  - Pages: `pages/landing.ts` (`/` hero + features + CTA), `pages/login.ts` (`/login`, client-side `loginSchema.safeParse`, error alert, `returnUrl`), `dashboard/layout.ts` (sidebar nav w/ RouterLinkActive, ticker, user email, sign-out), `dashboard/overview.ts` (month-vs-budget hero `On track — 64% used`, 30d chart, top models `<table>`, subscriptions mini-list + rollup), `dashboard/placeholder.ts` (reads `route.snapshot.data.phase`).
+  - `dashboard/mocks.ts`: typed µUSD mock shapes mirroring future API aggregates; deterministic daily series (no randomness → stable tests).
+  - Auth: `auth/auth.service.ts` — signal store `user`, `me()/login()/register()/logout()`, `API_BASE_URL` InjectionToken (default `http://localhost:3000/api/v1`), `withCredentials`, zod-parsed via `authUserSchema`/`authResponseSchema`; `auth/auth.guard.ts` functional guard on `/dashboard/**` → `/login?returnUrl=…`. Routes in `app.routes.ts`; `App` is now just `<router-outlet/>` (app.html/css deleted).
+- Gates: `pnpm test` 90 green repo-wide (web 34), typecheck 4/4, lint 0 errors, `pnpm ui:detect` clean.
+
+### Problems solved (new gotchas — see also `skill-observations/log.md` #4, #5)
+
+- **Angular `input()` signals aren't callable in type positions** — `Parameters<CgFoo['input']>[0]` resolves to `[]`; export domain types next to components instead.
+- **CSS `uppercase` is visual only** — `textContent` keeps original casing; assert classes, not rendered transforms.
+- **TestBed.overrideProvider after instantiation throws** — use a mock holder object and swap methods; also `useValue: { fn: mockFn }` freezes the reference (reassigning the variable does nothing).
+- **`router.navigateByUrl` in service methods can throw in bare test routers** — wrap in try/catch (logout) or provide a dummy route in tests.
+- **Prod initial bundle 621kB > 500kB warning budget** (error at 1MB — build passes). Raise budget or code-split at Phase 15 hardening.
+
+### Next session starts with
+
+- **Phase 1 — 04 Telegram Mini App shell**: `/telegram` bootstrap + `initData` flow wiring to future `/telegram/auth`, Today hero card + bottom nav with mock state, preview-mode banner outside Telegram (per build-plan; `@telegram-apps/sdk` 3.11 already a dependency).
+- The API is at `http://localhost:3000/api/v1`; start Postgres with `docker compose -f infra/docker/compose.yml up -d postgres` (host port 5433) when doing live login smoke.
+- Web shell conventions to reuse: primitives from `shared/index.ts`, DESIGN.md tokens, mock-data-first, placeholder pattern for future routes.
+
+### Open questions
+
+- None blocking. Bundle-size budget bump deferred to Phase 15; CSRF double-submit still deferred (cookie SameSite=Lax).
+
+---
 
 ## Session 6 — Phase 1: 02 Auth API (2026-08-31)
 

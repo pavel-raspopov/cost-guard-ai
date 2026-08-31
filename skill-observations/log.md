@@ -23,6 +23,20 @@
 **Improvement:** Keep red/green TDD cycles uncommitted and deliver a feature as a single `feat(<scope>): <feature>` commit at "done" (tracker/memory update may ride along or be one `chore(memory)` commit). Rule added to `.clinerules` §4; existing unpushed commits squashed.
 **Principle:** Match commit granularity to the project's delivery convention (feature-level here), not to the agent's internal task steps.
 
+### Observation 4: Angular input() signals are not callable in type positions — export domain types instead
+**Status:** OPEN
+**Type:** framework (Angular 22, 2026-08-31, cost-guard-ai)
+**Issue:** In component specs, `Parameters<CgFoo['someInput']>[0]` fails to compile: `input.required<T>()` returns an `InputSignal`, which is only callable inside templates/type-checked bindings — as a plain TS type it has no usable call signature, so `Parameters<…>` resolves to a 0-length tuple ("Tuple type '[]' of length '0' has no element at index '0'").
+**Improvement:** Export the domain types (`AlertTickerItem`, `CgBadgeTone`, `CgChartBar`, …) next to the component and type spec helpers with those; never extract input types via `Parameters<>`. Also: static `class="…"` merges with `[class]` bindings (Ivy), but CSS text transforms (`uppercase`) do NOT change `textContent` — assert on the class, not the rendered casing.
+**Principle:** Prefer explicit exported types over compiler gymnastics when a framework type is opaque.
+
+### Observation 5: TestBed.overrideProvider after instantiation fails — use mock holder objects
+**Status:** OPEN
+**Type:** testing (Angular 22 + Vitest, 2026-08-31, cost-guard-ai)
+**Issue:** `TestBed.overrideProvider(...)` throws "Cannot override provider when the test module has already been instantiated"; reassigning a `let mockFn = vi.fn()` captured in `useValue: { fn: mockFn }` also silently keeps the old reference, so the swapped implementation never runs.
+**Improvement:** Share a holder object across the describe block (`const authMock = { login: vi.fn() }` → `useValue: authMock`) and swap individual methods per test (`authMock.login = vi.fn()...`). For services that navigate on logout, guard `router.navigateByUrl` in try/catch or provide a dummy route in the test router.
+**Principle:** Mock identity captured at provider-creation time is frozen — mutate the captured object, not the variable.
+
 ## Resolved observations
 
 (none yet)
