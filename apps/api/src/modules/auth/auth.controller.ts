@@ -1,0 +1,91 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Post,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
+import {
+  authResponseSchema,
+  loginSchema,
+  registerSchema,
+  type AuthResponse,
+  type AuthUser,
+  type LoginInput,
+  type RegisterInput,
+} from '@costguard/shared';
+import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import { AUTH_COOKIE, JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
+import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
+import { parseDurationMs } from '../../common/utils/duration.js';
+import { AuthService, type AuthSessionUser } from './auth.service.js';
+
+const COOKIE_BASE = {
+  httpOnly: true,
+  sameSite: 'lax',
+  path: '/',
+} as const;
+
+@ApiTags('auth')
+@Controller('auth')
+export class AuthController {
+  constructor(
+    private readonly authService: AuthService,
+    private readonly config: ConfigService,
+  ) {}
+
+  @Post('register')
+  @ApiOperation({ summary: 'Create an account and start a session' })
+  async register(
+    @Body(new ZodValidationPipe(registerSchema)) input: RegisterInput,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthResponse> {
+    const user = await this.authService.register(input);
+    return this.startSession(res, user);
+  }
+
+  @Post('login')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Exchange email + password for a session cookie' })
+  async login(
+    @Body(new ZodValidationPipe(loginSchema)) input: LoginInput,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthResponse> {
+    const user = await this.authService.validateUser(input.email, input.password);
+    return this.startSession(res, user);
+  }
+
+  @Post('logout')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Clear the session cookie' })
+  logout(@Res({ passthrough: true }) res: Response): { ok: true } {
+    res.clearCookie(AUTH_COOKIE, COOKIE_BASE);
+    return { ok: true };
+  }
+
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Current authenticated user' })
+  me(@CurrentUser() user: AuthUser): AuthUser {
+    return user;
+  }
+
+  private async startSession(
+    res: Response,
+    user: AuthSessionUser,
+  ): Promise<AuthResponse> {
+    const token = await this.authService.signSession(user);
+    res.cookie(AUTH_COOKIE, token, {
+      ...COOKIE_BASE,
+      maxAge: parseDurationMs(
+        this.config.get<string>('JWT_EXPIRES_IN') ?? '7d',
+      ),
+    });
+    return authResponseSchema.parse({ user, token });
+  }
+}

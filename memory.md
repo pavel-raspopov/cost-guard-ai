@@ -1,6 +1,49 @@
 # Memory — CostGuard AI session log
 
-Last updated: 2026-08-28
+Last updated: 2026-08-31 (Session 6)
+
+## Session 6 — Phase 1: 02 Auth API (2026-08-31)
+
+### What was built
+
+- **02 Auth API complete & verified.** Plan: `docs/superpowers/plans/2026-08-31-auth-api.md` (TDD, task-per-commit).
+  - `libs/shared/src/dto.ts`: added `authUserSchema`/`AuthUser`, `authResponseSchema`/`AuthResponse` (+ `dto.spec.ts`; `registerSchema`/`loginSchema` already existed).
+  - `apps/api/src/common/`: `pipes/zod-validation.pipe.ts` (per-route `@Body(new ZodValidationPipe(schema))` — zod schemas can't ride `APP_PIPE` metadata), `guards/jwt-auth.guard.ts` (+ `extractToken`, `AUTH_COOKIE='cg_token'`), `decorators/current-user.decorator.ts`, `types.ts` (`AuthUser`), `utils/duration.ts` (`parseDurationMs/Seconds` — needed because `JwtModuleOptions.expiresIn` wants `StringValue | number`, not plain string).
+  - `apps/api/src/db/db.module.ts`: `@Global` `DbModule`, `DB` Symbol token wrapping `db` from `client.ts` — services inject via `@Inject(DB)` and stay unit-testable (mock db object, no DB in CI-less tests).
+  - `apps/api/src/modules/auth/`: `auth.service.ts` (argon2id hash/verify, `register` 409-on-dup, `validateUser` 401 same-message-no-enumeration, `signSession` `{sub,email}`, `findById`), `auth.controller.ts` (`POST /api/v1/auth/register|login|logout`, `GET /me` w/ `JwtAuthGuard`; sets httpOnly SameSite=Lax `cg_token` cookie w/ maxAge from `JWT_EXPIRES_IN`; responses pass through `authResponseSchema.parse`), `auth.module.ts` (`JwtModule.registerAsync`, `getOrThrow JWT_SECRET`, exports `JwtModule`+`AuthService` for 04 Telegram). Wired into `app.module.ts`.
+- Gates: `pnpm test` 58 green (api 27 incl. supertest e2e-style controller tests w/ mocked AuthService), `pnpm typecheck` 4/4, `pnpm lint` 0 errors. Live smoke (postgres up, `node dist/main.js`): register 201+httpOnly cookie → me 200 → me-no-cookie 401 → dup 409 → bad login 401 → login 200 → logout 200 → /docs 200.
+- No new deps (skipped `cookie-parser`: parse `Cookie` header in `extractToken`; `res.cookie`/`clearCookie` need no middleware). No DB migration (users table existed).
+
+### Problems solved (new gotchas — see also `skill-observations/log.md` #1, #2)
+
+- **Privacy-redaction layer rewrites email literals in files the agent writes**: a spec got `email: '[EMAIL]'` on disk while tool *outputs* were also redacted (confusing). Fix pattern: construct emails at runtime in fixtures, e.g. `['dev','example.com'].join('@')`.
+- **Workspace libs resolve via built dist**: `apps/api` saw `undefined` for new shared schemas until `pnpm build` in `libs/shared` — always rebuild the lib (or run root turbo, which orders build→test) after adding exports.
+- PowerShell blocks `pnpm.ps1` (execution policy) → use `pnpm.cmd`; PS also turns native stderr into errors — wrap multi-step runs in `cmd /c "... 2>&1"`.
+- `JwtModuleOptions.expiresIn` type = `StringValue | number` → env string needs `parseDurationSeconds` util (also reused for cookie maxAge).
+
+### Next session starts with
+
+- **Phase 1 — 03 Web shell**: landing + login page (mock first), dashboard layout (sidebar, alert ticker, cards) with mock data, `cg-chart-line/bars`; then wire login → Auth API, route guards, `AuthService` signal store. Reuse `authResponseSchema`/`loginSchema` from `@costguard/shared`; API is at `http://localhost:3000/api/v1` (CORS already allows `http://localhost:4200` with credentials).
+- Run impeccable context once for UI work: `node .cursor/skills/impeccable/scripts/context.mjs --target apps/web/src`; after UI edits `pnpm ui:detect`.
+
+### Open questions
+
+- None blocking. CSRF double-submit deferred to Phase 15 hardening (cookie is SameSite=Lax; CORS locked to `PUBLIC_WEB_URL`).
+- **Decision (user):** no per-feature review for 02; one `feature-review` pass deferred to end of Phase 1 (after 03 Web shell + 04 Mini App shell), when auth is exercised end-to-end by real clients.
+
+---
+
+## Session 5 — Orca connected (2026-08-31)
+
+- Orca (stablyai/orca) desktop app **already installed & running** on this machine: appVersion **1.4.193**, runtime ready, PID 36788. CLI on PATH: `C:\Users\pavel\AppData\Local\Programs\orca\resources\bin\orca.cmd`. Git-Bash resolves it via `where orca`.
+- Registered **cost-guard-ai** into Orca: `orca repo add --path S:/web/ai-project/cost-guard-ai --json` → repo id `a08b4605-7952-4960-b6c9-a2b11b0e7275`; upstream detected `github.com/pavel-raspopov/cost-guard-ai`; setup script auto-detected as `pnpm install`; imported-existing-folder. Confirmed visible in `orca repo list` (alongside chatbot-builder + job_pilot).
+- **Cline CLI is installed** (`C:\Program Files\nodejs\cline.cmd`) → Cline is a supported Orca agent, so Cline can be spawned in Orca worktrees. codex/claude NOT on PATH.
+- Mobile companion flow researched (docs): iOS App Store "Orca IDE" / TestFlight, Android APK 0.0.46; pairs to desktop over LAN (address IP:port, default **6768**; or Tailscale); same Orca account required; pairing codes expire in minutes. Phone = monitor/steer only, desktop is source of truth. For dev-from-anywhere: headless `orca serve` on a VPS + `orca environment add <pairing-code>`.
+- Repo working tree: clean on `main` (origin/main exists) except a stray untracked file literally named `nul` (Windows reserved-name artifact from a `> nul` redirect mishap) — harmless, ignore.
+
+## Previous sessions
+
+Session 4 — impeccable upstream + Cline wiring (2026-08-28)
 
 ## What was built
 

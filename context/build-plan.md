@@ -117,9 +117,9 @@ Mirrors `context/project-brief.md`. Update `progress-tracker.md` after each item
 
 ## Phase Checklist (mirrors progress-tracker)
 
-- [ ] 00 Workspace
-- [ ] 01 Database up
-- [ ] 02 Auth API
+- [x] 00 Workspace
+- [x] 01 Database up
+- [x] 02 Auth API
 - [ ] 03 Web shell
 - [ ] 04 Telegram Mini App shell
 - [ ] 05 Connections

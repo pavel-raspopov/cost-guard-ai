@@ -35,6 +35,20 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
+export const authUserSchema = z.object({
+  id: z.string().uuid(),
+  email: z.string().email().nullable(),
+  currency: z.string().min(1),
+  timezone: z.string().min(1),
+});
+export type AuthUser = z.infer<typeof authUserSchema>;
+
+export const authResponseSchema = z.object({
+  user: authUserSchema,
+  token: z.string().min(1),
+});
+export type AuthResponse = z.infer<typeof authResponseSchema>;
+
 export const telegramAuthSchema = z.object({
   initData: z.string().min(1),
 });

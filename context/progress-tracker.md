@@ -6,9 +6,9 @@ Update this file after every completed feature. Any agent reading this should im
 
 ## Current Status
 
-**Phase:** Phase 0 — Monorepo Foundation — **done** ✓
-**Last completed:** 01 Database up (schema, migration, seed, API smoke test)
-**Next / open point:** Phase 1 — 02 Auth API
+**Phase:** Phase 1 — Auth + Shell — 02 Auth API **done** ✓
+**Last completed:** 02 Auth API (register/login/logout/me, argon2id + JWT httpOnly cookie, JwtAuthGuard, ZodValidationPipe, Swagger)
+**Next / open point:** Phase 1 — 03 Web shell
 
 ---
 
@@ -21,7 +21,7 @@ Update this file after every completed feature. Any agent reading this should im
 
 ### Phase 1 — Auth + Shell
 
-- [ ] 02 Auth API
+- [x] 02 Auth API
 - [ ] 03 Web shell
 - [ ] 04 Telegram Mini App shell
 
@@ -63,3 +63,4 @@ Update this file after every completed feature. Any agent reading this should im
 - Source of truth for requirements: `context/project-brief.md`.
 - Money unit: integer µUSD (micro-dollars); DB `numeric(18,6)`.
 - OpenRouter sync: snapshot-delta of `GET /api/v1/key` usage; idempotent via `dedupe_hash`.
+- 2026-08-31 **02 Auth API done.** `apps/api/src/modules/auth` (service/controller/module), `common/` (ZodValidationPipe per-route, JwtAuthGuard + `extractToken`, `@CurrentUser`, `types.ts`, `utils/duration.ts`), `db/db.module.ts` (`DB` token, `@Global`). JWT HS256 via `@nestjs/jwt` (no passport), secret `JWT_SECRET`, cookie `cg_token` httpOnly SameSite=Lax + Bearer fallback. Shared DTOs: `authUserSchema`/`authResponseSchema` in `libs/shared/dto.ts`. Tests 58 green repo-wide (api 27), typecheck/lint clean; live smoke: register 201/httpOnly → me 200 → me-no-cookie 401 → dup 409 → bad login 401 → login 200 → logout 200 → /docs 200. Plan: `docs/superpowers/plans/2026-08-31-auth-api.md`. Gotchas: consumers read built `@costguard/shared` dist (rebuild lib before consumer tests); a privacy-redaction layer can rewrite email literals in written files (construct emails at runtime in fixtures).
