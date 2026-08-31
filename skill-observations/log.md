@@ -58,6 +58,20 @@
 **Improvement:** Put CI probe logic in a committed script file (`node .github/scripts/<probe>.mjs`) and prefer string ops (`includes`) over regex escapes in cross-layer snippets. Validate guards in BOTH directions (good output → pass, seeded-bad output → fail) with a throwaway harness that reports a single summary line, and clean up injected fixtures inside the same script.
 **Principle:** Cross-boundary snippets (YAML→shell→JS) multiply escaping layers — move logic into files where only one layer exists, and always test a guard's failure mode, not just its success mode.
 
+### Observation 9: Test dispatched a synthetic submit event instead of clicking the real button — CgButton forced type="button" and broke form submission
+**Status:** OPEN
+**Type:** testing / Angular (2026-08-31, cost-guard-ai)
+**Issue:** `CgButton`'s host config hard-coded `type: 'button'`, so the login page's button no longer submitted its form — the `(submit)` handler never fired and login was completely dead in the browser, while `login.spec.ts` stayed green because it dispatched `new Event('submit')` directly on the `<form>`, bypassing the button entirely. Found only via a real-browser probe (puppeteer).
+**Improvement:** (1) Attribute components that bind global attributes (e.g. `type`) must expose them as inputs with safe defaults, not hard-code them. (2) Form tests must click the actual submit button (real activation path), not dispatch synthetic events. (3) `ui:detect`/component tests cannot verify interactive wiring — keep a lightweight real-browser e2e (puppeteer is already available via impeccable) for critical flows like auth.
+**Principle:** A test that bypasses the element the user actually interacts with verifies the handler, not the feature.
+
+### Observation 10: `pnpm --filter`-style dev-server tasks exceed the 30s command budget — start detached, poll separately
+**Status:** OPEN
+**Type:** environment / harness (Cline on Windows, 2026-08-31, cost-guard-ai)
+**Issue:** Starting `ng serve` and waiting for readiness inside one shell command hit the 30s harness timeout, killing the whole tree; a retry that started servers detached survived but puppeteer could not be imported from the repo root (pnpm strict layout, transitive dep of impeccable), and a CORS block on a non-4200 dev port looked like a product failure until traced.
+**Improvement:** For browser e2e: start servers with `Start-Process` (detached) in one short command; poll readiness in a second; resolve transitive tools via `createRequire('<pnpm-home>/<pkg>/package.json')`; when serving on a non-default port, restart the API with `PUBLIC_WEB_URL` overridden (loadEnvFile does not override existing env); kill by `Get-NetTCPConnection -LocalPort …` and delete probe scripts in the same session.
+**Principle:** Long-running verification targets need detached setup + short polling steps, and environment mismatches (ports, origins) must be ruled out before blaming the code.
+
 ## Resolved observations
 
 (none yet)

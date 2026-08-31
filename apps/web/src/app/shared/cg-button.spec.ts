@@ -8,6 +8,7 @@ import { CgButton } from './cg-button';
     <button cg-button variant="primary">Primary</button>
     <button cg-button variant="secondary">Secondary</button>
     <button cg-button variant="ghost">Ghost</button>
+    <button cg-button variant="primary" type="submit">Submit</button>
   `,
 })
 class Host {}
@@ -22,6 +23,7 @@ describe('CgButton', () => {
   it('applies primary emerald classes by default and explicitly', async () => {
     const btn = await buttonAt(0);
     expect(btn.className).toContain('bg-accent');
+    // Defaults to type="button" — never accidentally submits a form.
     expect(btn.getAttribute('type')).toBe('button');
   });
 
@@ -34,5 +36,12 @@ describe('CgButton', () => {
   it('applies ghost classes', async () => {
     const btn = await buttonAt(2);
     expect(btn.className).toContain('text-ink-2');
+  });
+
+  // Regression: type="button" is only a default — a form submit button must
+  // keep type="submit" or the form's (submit) handler never fires (2026-08-31).
+  it('propagates an explicit type="submit" override', async () => {
+    const btn = await buttonAt(3);
+    expect(btn.getAttribute('type')).toBe('submit');
   });
 });

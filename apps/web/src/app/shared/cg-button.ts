@@ -11,6 +11,8 @@ const VARIANT_CLASSES: Record<CgButtonVariant, string> = {
 /**
  * cg-button — attribute component on a real <button> for a11y.
  * Usage: <button cg-button variant="primary">Open dashboard</button>
+ * Defaults to type="button" (safe inside/next to links); pass type="submit"
+ * when the button must submit a form.
  */
 @Component({
   selector: 'button[cg-button]',
@@ -18,11 +20,12 @@ const VARIANT_CLASSES: Record<CgButtonVariant, string> = {
   template: `<ng-content />`,
   host: {
     '[class]': 'classes()',
-    type: 'button',
+    '[attr.type]': 'type()',
   },
 })
 export class CgButton {
   readonly variant = input<CgButtonVariant>('primary');
+  readonly type = input<'button' | 'submit'>('button');
 
   protected readonly classes = computed(
     () =>

@@ -55,7 +55,7 @@ import { CgButton } from '../shared';
                 placeholder="••••••••"
               />
             </label>
-            <button cg-button variant="primary" class="w-full" [disabled]="busy()">
+            <button cg-button variant="primary" type="submit" class="w-full" [disabled]="busy()">
               {{ busy() ? 'Signing in…' : 'Sign in' }}
             </button>
           </form>

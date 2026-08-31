@@ -51,6 +51,23 @@ describe('LoginPage', () => {
     expect(authMock.login).not.toHaveBeenCalled();
   });
 
+  it('submits via a real type="submit" button (regression: CgButton used to force type=button)', async () => {
+    const fixture = TestBed.createComponent(LoginPage);
+    const el = fixture.nativeElement as HTMLElement;
+    const inputs = el.querySelectorAll('input');
+    (inputs[0] as HTMLInputElement).value = testEmail;
+    (inputs[0] as HTMLInputElement).dispatchEvent(new Event('input'));
+    (inputs[1] as HTMLInputElement).value = 'hunter22';
+    (inputs[1] as HTMLInputElement).dispatchEvent(new Event('input'));
+    const button = el.querySelector('button[type="submit"]')!;
+    expect(button.getAttribute('type')).toBe('submit');
+    // Click the real button (not a synthetic submit) — jsdom wires click→submit
+    // inside a form, so this exercises the same path as the browser.
+    (button as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(authMock.login).toHaveBeenCalledWith(testEmail, 'hunter22');
+  });
+
   it('calls the auth service with valid credentials', async () => {
     const { el } = await fillAndSubmit(testEmail, 'hunter22');
     expect(authMock.login).toHaveBeenCalledWith(testEmail, 'hunter22');
