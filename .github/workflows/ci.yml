@@ -41,6 +41,12 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # Guards against a silently dead CSS pipeline (e.g. PostCSS config not
+      # picked up): the emitted stylesheet must contain real Tailwind utilities,
+      # not raw directives. Regression happened 2026-08-31 — see observation #7.
+      - name: Stylesheet probe (emitted CSS has compiled utilities)
+        run: node .github/scripts/stylesheet-probe.mjs
+
       # Design anti-pattern detection (harness-free impeccable CLI, 59 rules)
       - name: UI design detection
         run: pnpm ui:detect

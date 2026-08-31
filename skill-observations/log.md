@@ -44,6 +44,21 @@
 **Improvement:** When a written literal looks redacted in tool output, verify the disk content with a probe that does not print the literal (e.g. `node -e "...console.log(/regex/.test(s), s.includes('PLACEHOLDER'))"`) before attempting repairs; prefer runtime-constructed values for sensitive-shaped literals in files (extends observation #1).
 **Principle:** Treat every tool output as potentially redacted — verify on-disk state with non-printing boolean probes before editing or concluding corruption.
 
+### Observation 7: Entire CSS pipeline was dead for two sessions — no gate looked at emitted output
+**Status:** OPEN
+**Type:** toolchain / verification (Angular 22 + Tailwind v4, pnpm monorepo, 2026-08-31, cost-guard-ai)
+**Issue:** `apps/web` rendered completely unstyled in the browser from Session 7 onward: Angular's build ignored `postcss.config.mjs` (its PostCSS config discovery wants `.postcssrc.json`), so `@import 'tailwindcss'` was inlined as raw CSS with literal `@tailwind utilities;` directives — zero utilities generated. No gate caught it: component tests assert class names (not computed styles), `ui:detect` is static source analysis, builds and tests pass regardless, and "verify visually" was claimed in session notes but never actually performed (no browser tooling).
+**Improvement:** (1) For Angular + Tailwind v4 use `.postcssrc.json` at the app root, never `postcss.config.mjs`. (2) Add an emitted-output probe to CI after `pnpm build`: the built stylesheet must contain compiled utilities (`.flex`, a token class) and no raw `@tailwind` directives — done in `.github/scripts/stylesheet-probe.mjs`, validated both ways. (3) Treat "verified visually" as unverified until a browser screenshot or user confirmation exists; in session notes, distinguish agent-executed checks from user-attended ones.
+**Principle:** Gates that only inspect inputs (source/tests) cannot detect output-layer pipeline failures — assert on the build artifact itself.
+
+### Observation 8: Inline `node -e` code in YAML is fragile across shell/redaction layers — use script files
+**Status:** OPEN
+**Type:** environment / harness (GitHub Actions + Windows dev, 2026-08-31, cost-guard-ai)
+**Issue:** Embedding a Node probe as an inline `node -e "…"` heredoc inside `ci.yml` cost multiple correction cycles: regex backslashes were doubled by an editing pass (silent regex semantic change — `\.` → matching any char), and validating the snippet locally through PowerShell wrappers kept mangling/losing stderr. The negative path initially reported `pass` because a validator artifact (two `.css` files in dir, `find()` picked the good one) masked the failure.
+**Improvement:** Put CI probe logic in a committed script file (`node .github/scripts/<probe>.mjs`) and prefer string ops (`includes`) over regex escapes in cross-layer snippets. Validate guards in BOTH directions (good output → pass, seeded-bad output → fail) with a throwaway harness that reports a single summary line, and clean up injected fixtures inside the same script.
+**Principle:** Cross-boundary snippets (YAML→shell→JS) multiply escaping layers — move logic into files where only one layer exists, and always test a guard's failure mode, not just its success mode.
+
 ## Resolved observations
 
 (none yet)
+
