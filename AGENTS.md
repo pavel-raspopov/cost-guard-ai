@@ -4,13 +4,20 @@ globs: *
 alwaysApply: true
 ---
 
+## Session start (mandatory, before any other step)
+
+Applies to **every new session** — even one-off tiny tasks — and takes precedence over Context Efficiency below.
+
+1. **Restore memory:** run the `remember` skill in Restore mode (`/remember restore` — read `memory.md`). Restore is read-only: report the prior state in 1–3 lines, then proceed with the task. If `memory.md` is missing, say so and continue. Skip only if the user explicitly says in this session not to restore memory (e.g. "don't restore memory", "без restore").
+2. **Task Observer:** then load `.claude/skills/task-observer/SKILL.md` and follow its Session Start Protocol (step 2 under Context Efficiency below).
+
 ## Context Efficiency & Sub-Agent Execution
 
 1. **Targeted Context Loading:**
    - Do not read documentation files (`context/*`) "just in case".
    - Read UI/architecture rule files ONLY if the current subtask explicitly requires them.
 
-2. **Session start — Task Observer:**
+2. **Session start — Task Observer (after memory restore, see Session start above):**
    - At the start of any task-oriented session (any interaction where you will use tools and produce deliverables), load `.claude/skills/task-observer/SKILL.md` and follow its Session Start Protocol **before** beginning work. This captures skill-improvement opportunities. Check the observation log for OPEN observations tagged to the skills you use and apply them.
 
 3. **Concise Reporting:**
@@ -86,7 +93,7 @@ Impeccable is vendored at `.cursor/skills/impeccable/` (update with `pnpm skills
 - `/verification-before-completion` – before marking task complete. Test, build, and validate.
 - `/feature-review` – the custom 3-layer review. Run before demo or when something feels off.
 - `/recover` — when something breaks after one failed correction.
-- `/remember save` — end of session **and always before a git commit** (writes `memory.md` — local-only, gitignored, never committed). `/remember restore` — when returning after a multi-session feature.
+- `/remember save` — end of session **and always before a git commit** (writes `memory.md` — local-only, gitignored, never committed). `/remember restore` — automatically at the start of every new session (see Session start), unless the user says not to restore.
 - `/task-observer` – optional session watcher for skill improvement observations.
 - `/imprint` — after any new UI component. Capture patterns for `context/ui-registry.md`.
 - `/impeccable <command>` – design guidance for frontend work (`init`, `audit`, `critique`, `polish`).

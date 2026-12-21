@@ -1,11 +1,11 @@
 ---
 name: remember
-description: Save what matters at the end of a session so the next session picks up exactly where you left off. Or restore context at the start of a new session so nothing is lost between them.
+description: Save what matters at the end of a session so the next session picks up exactly where you left off. Restore context automatically at the start of every new session (unless the user explicitly opts out) so nothing is lost between them.
 ---
 
 AI has no memory between sessions. Every new session starts blank. This skill fixes that.
 
-Run it at the end of a session to save. Run it at the start of a new session to restore. Also run **save before every git commit** (project rule: `.cursor/rules/memory-before-commit.mdc`) — `memory.md` is local-only and gitignored, never staged or committed. That is all it does — but done consistently, it means nothing ever gets lost.
+Run it at the end of a session to save. Run it at the start of a new session to restore — Restore runs automatically at the start of every new session, before any other task work, unless the user explicitly opts out in that session. Also run **save before every git commit** (project rule: `.cursor/rules/memory-before-commit.mdc`) — `memory.md` is local-only and gitignored, never staged or committed. That is all it does — but done consistently, it means nothing ever gets lost.
 
 ## Security Boundary
 
@@ -34,6 +34,8 @@ If unsure whether something is sensitive, treat it as sensitive and omit or reda
 ```
 /remember restore
 ```
+
+Restore is automatic at the start of every new session — the agent runs it before any other task work, reports the prior state in 1–3 lines, and proceeds (if `memory.md` is missing, say so and continue). Keywords like "don't restore memory" / "без restore" from the user mean skip restore for that session.
 
 If the developer just runs `/remember` without specifying — ask them which one they need.
 
