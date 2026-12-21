@@ -1,6 +1,6 @@
 ---
 name: feature-review
-description: The project's custom 3-layer review. After building a feature, verify it matches what was planned, respects the system architecture and design standards, and is ready for production. Reports issues clearly so the developer decides what to fix. Use this (NOT Bugbot or Security Review) when the user types /feature-review, /review, or asks for the project review, 3-layer review, or a review before demo.
+description: The project's custom 3-layer review, run as an adversarial reviewer by default — try to break it. After building a feature, verify it matches what was planned, respects the system architecture and design standards, and is ready for production. Reports issues clearly so the developer decides what to fix. Use this (NOT Bugbot or Security Review) when the user types /feature-review, /review, or asks for the project review, 3-layer review, or a review before demo. Layer 3 also runs the security-and-hardening skill's Review Checklist when the change touches auth, secrets, external fetch, rate limiting, uploads/exports or migrations.
 ---
 
 Building is not done when the code runs. It is done when the code is correct.
@@ -9,15 +9,23 @@ AI moves fast. Fast means things get built that work on the surface but drift fr
 
 Run this after every feature. Before you move on.
 
-## What This Skill Does Not Do
+For changes touching auth/session/cookies/CSRF, secrets or provider API keys, encryption, external fetch/webhooks, rate limiting, file/CSV upload-export, or a DB migration, this review also runs the **Review Checklist** of the `security-and-hardening` skill (`.agents/skills/security-and-hardening/SKILL.md`) and reports its findings in Layer 3 — one pointer, not a duplicated checklist.
 
-It does not fix anything. It reports what it finds and lets the developer decide what matters and what to do about it. Fixing without understanding is how problems get buried, not solved.
+## The Stance — Adversarial by Default
 
----
+This review is adversarial unless the developer explicitly asks for a light pass. You are not confirming the work. You are trying to break it.
 
-## Adversarial Mode (always on — default)
+The default failure mode of an AI reviewer is agreeableness: it reads the code, sees intent, reconstructs the author's reasoning, and reports PASS. That review is worthless — it only proves the code is self-consistent. Self-consistent code ships bugs every day.
 
-Reviews are adversarial by default. **Never trust a claim you can verify.** The tracker, memory, tests, and the implementer's own summary are *hypotheses*, not evidence.
+So invert the burden of proof. **Never trust a claim you can verify.** The tracker, memory, tests, and the implementer's own summary are *hypotheses*, not evidence.
+
+- **Assume every layer is broken until you have evidence it is not.** PASS is a conclusion you earn by attacking, not a default you fall back to when nothing jumps out.
+- **Read the code, not the commit message.** Never accept a plan doc, a progress-tracker entry, a code comment, or a prior session's `memory.md` as evidence that something works. Those record what the author *believed*. Verify against the source, the schema, and where possible a real run.
+- **Distrust the author's own verification most of all.** "Verified live", "tested end to end", and "all checks pass" are claims to audit, not findings to repeat. Ask what the test would have done if the feature were broken. If the answer is "passed anyway", the verification is worthless — say so.
+- **Hunt the second-order failure.** The first-order bug is usually already fixed. Ask instead: what happens on the second call, the concurrent call, the call from a different user, the call after a partial failure, the call with the field empty rather than absent.
+- **Trace one real path end to end per feature.** Pick the user's actual sequence and follow the data through every layer — form → action → validation → DB → read-back → render. Bugs live in the seams between correct components, not inside them.
+- **Attack the boundaries you were told are safe.** A guard the author is proud of is the highest-value target: gates, ownership checks, completion checks, in-flight locks, idempotency, cookie/CSRF boundaries, rate limits. Ask specifically how to get past it, then check whether that path exists.
+- **Name the exact input that breaks it.** An adversarial finding is a reproduction, not a worry. "This may not handle bad data" is not a finding. "A profile whose `phone` is an empty string passes the completion gate but renders a blank contact line" is.
 
 Rules:
 
@@ -27,7 +35,19 @@ Rules:
 4. **Attack the seams.** Most real bugs live between components: cookie semantics vs. browser context (e.g. SameSite inside WebViews), cross-origin boundaries, async timing in tests, env vars that are set-but-empty, race conditions on upserts.
 5. **Report suspicions honestly with evidence grades.** Label findings as `verified` (reproduced live), `likely` (strong static evidence), or `suspected` (needs a check that wasn't possible). Never present a suspicion as a confirmed bug, and never bury a verified one as a nitpick.
 
+What adversarial does **not** mean:
+
+- Not manufacturing issues to look thorough. A padded report is as useless as an empty one — it trains the developer to skim.
+- Not restyling working code to taste. Preference is not a defect.
+- Not speculative fear. If you cannot name the input, the caller, or the doc that proves it, it is a question — label it as one and put it under Open questions, not under an issue severity.
+
+When a layer genuinely survives, say what you attacked and why it held. A PASS with no attack recorded is not a PASS, it is an unread layer.
+
 Being adversarial is about evidence, not hostility toward the code: the goal is to find what is *wrong*, prove it, and hand the developer a decision — not to invent problems.
+
+## What This Skill Does Not Do
+
+It does not fix anything. It reports what it finds and lets the developer decide what matters and what to do about it. Fixing without understanding is how problems get buried, not solved.
 
 ---
 
@@ -37,7 +57,7 @@ Before reviewing anything, establish the benchmark.
 
 Read in this order:
 
-- The implementation plan from `/architect` if one exists
+- The implementation plan from `/architect` or `docs/superpowers/plans/` if one exists; otherwise `context/build-plan.md` + the feature description
 - The feature description or task that was given
 - Any relevant context files — architecture boundaries, code standards, design rules
 
@@ -50,6 +70,8 @@ If no plan exists, ask the developer to describe what the feature was supposed t
 ---
 
 ## Step 2 — Review in Three Layers
+
+Security cross-check: the shared checklist lives in `.agents/skills/security-and-hardening/SKILL.md` → **Review Checklist**. When a Layer 3 security trigger matches, run that checklist against the change and fold its findings into Layer 3 — do not duplicate the checklist here.
 
 ### Layer 1 — Does it match the plan?
 
@@ -79,11 +101,12 @@ Check:
 
 Check:
 
-- Error handling — what happens when things go wrong? Are errors caught and handled or does the feature silently fail? Catches that map unexpected errors to `null`/fallback copy hide contract drift — check what is swallowed and whether unexpected (non-401) errors are logged.
+- Error handling — what happens when things go wrong? Are errors caught and handled or does the feature silently fail? Catches that map unexpected errors to `null`/fallback copy hide contract drift — check what is swallowed and whether unexpected (non-401) errors are logged. The client must surface the API message first (`err.error?.message` → `Error.message` → fallback copy); `HttpErrorResponse` is not an `Error` instance, and specs must mock the real rejection shape (`{ error: { message } }`), not `new Error(...)`.
 - Edge cases — empty states, loading states, missing data — are these handled?
 - Console errors — any errors or warnings in the browser or terminal?
 - Obvious bugs — anything that would clearly break for a real user?
 - Inferred orphans / missing cleanup — a missing API call in source is not proof of a user-visible bug. Confirm against official docs and the path the user actually ran before calling it Important. Prefer an existing delete helper over a new job or trigger.
+- **Security trigger:** If this feature touches auth/session/cookies/CSRF, secrets or provider API keys, encryption, external fetch/webhooks, rate limiting, file/CSV upload-export, or a DB migration — run the security-and-hardening skill's Review Checklist against the change and report its findings in Layer 3.
 
 ---
 
@@ -104,12 +127,21 @@ After completing all three layers, produce a clear report. Do not bury issues. D
 
 ### Layer 3 — Production readiness
 [PASS / ISSUES FOUND]
-[List any error handling gaps, edge cases, or obvious bugs]
+[List any error handling gaps, edge cases, or obvious bugs — including security Review Checklist findings when the trigger applied]
+
+### Attacked and held
+[What you specifically tried to break and why it survived. One line each.
+A layer marked PASS with nothing listed here is an unread layer, not a clean one.]
+
+### Open questions
+[Things you suspect but cannot prove — no severity label, because a question
+is not a finding. Say what evidence would settle each one.]
 
 ### Summary
-[X] issues found across [Y] layers.
+[X] issues found across [Y] layers ([N] Critical, [N] Important, [N] Minor).
 
-[If no issues: "No issues found. This feature is ready to ship."]
+[If no issues: "Nothing survived review as a defect. Here is what I attacked: ..."
+Never write "No issues found" without that list.]
 [If issues: "Resolve the above before moving to the next feature."]
 ```
 
@@ -155,6 +187,8 @@ Not all issues are equal. Use this to help the developer prioritise:
 
 Label each issue with its severity so the developer can triage quickly.
 
+**Evidence bar per severity.** Severity is a claim about consequence, so it needs proportional proof. Critical and Important require a concrete trigger — the input, the sequence, or the caller that reaches the defect, plus the observable result. If you cannot supply that trigger, the finding is either a Minor or an Open question; do not promote a hunch by labelling it loudly.
+
 ---
 
 ## The Standard
@@ -164,3 +198,5 @@ The question this skill answers is not "does it work?"
 The question is "is it correct?"
 
 Working and correct are not the same thing. A feature can work today and break the project tomorrow. Review exists to catch the difference.
+
+And a review that agrees with the build is not a review. If you finish a pass having found nothing and attacked nothing, you have not reviewed the feature — you have read it.
