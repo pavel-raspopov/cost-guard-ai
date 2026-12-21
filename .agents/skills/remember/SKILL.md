@@ -5,7 +5,7 @@ description: Save what matters at the end of a session so the next session picks
 
 AI has no memory between sessions. Every new session starts blank. This skill fixes that.
 
-Run it at the end of a session to save. Run it at the start of a new session to restore. Also run **save before every git commit** so `memory.md` is staged with the work (project rule: `.cursor/rules/memory-before-commit.mdc`). That is all it does — but done consistently, it means nothing ever gets lost.
+Run it at the end of a session to save. Run it at the start of a new session to restore. Also run **save before every git commit** (project rule: `.cursor/rules/memory-before-commit.mdc`) — `memory.md` is local-only and gitignored, never staged or committed. That is all it does — but done consistently, it means nothing ever gets lost.
 
 ## Security Boundary
 
@@ -213,7 +213,7 @@ Do not guess. Do not assume. Surface the gap and let the developer decide.
 
 Every session ends with `/remember save`.
 Every session starts with `/remember restore`.
-Every git commit is preceded by `/remember save`, and `memory.md` is included in that commit when it reflects the session.
+Every git commit is preceded by `/remember save`; `memory.md` stays local (gitignored) and is never included in commits.
 
 That is the whole system. Consistent use is what makes it work.
 A skill used sometimes is a skill that cannot be relied on.

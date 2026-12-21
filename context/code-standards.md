@@ -51,5 +51,5 @@ Binding TS/architecture conventions for this monorepo. Violations are review blo
 ## Process rules
 
 - Update `context/progress-tracker.md` + `ui-registry.md` after every feature.
-- `/remember save` before git commits (writes `memory.md`).
+- `/remember save` before git commits (writes `memory.md` — local-only, gitignored, never committed).
 - Feature branches from `main`; PR must pass CI (lint/typecheck/test/build).

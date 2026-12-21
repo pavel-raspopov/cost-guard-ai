@@ -1,6 +1,6 @@
 # Library Docs — project-specific patterns
 
-**Rule:** before using any third-party library, load its skill (if available) and read the official current docs. These notes capture project wiring after it's verified on this stack.
+**Rule:** before using any third-party library, load its skill (if available) and read the official current docs — check these notes first; if an API detail is missing or may have changed, use Context7 MCP (`resolve-library-id` → `query-docs`, configured in `opencode.json`/`.mcp.json`) or the `find-docs` skill (`npx ctx7@latest library|docs`). These notes capture project wiring after it's verified on this stack.
 
 ## Angular 22 (zoneless + signals)
 

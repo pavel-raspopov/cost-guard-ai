@@ -12,7 +12,7 @@ Cline-specific working rules for this repo. `AGENTS.md` and `context/*` are the 
 
 1. Confirm the current build-plan phase and `progress-tracker` status.
 2. Confirm the feature has a test path (Vitest) and — for UI — a mock-data step.
-3. Follow the stack's non-negotiables (below); check `library-docs.md` before touching a listed library.
+3. Follow the stack's non-negotiables (below); check `library-docs.md` and pull current docs via Context7 MCP (`resolve-library-id` → `query-docs`) or the `find-docs` skill before touching a listed library; load `security-and-hardening` for input/auth/secrets/webhook work.
 4. **Session start:** at the start of any task-oriented session, load `.claude/skills/task-observer/SKILL.md` and follow its Session Start Protocol (check/update `skill-observations/log.md`).
 
 ## 3. Non-negotiable conventions
@@ -23,6 +23,7 @@ Cline-specific working rules for this repo. `AGENTS.md` and `context/*` are the 
 - **UI:** design tokens from `ui-tokens.md` (canonical) + root `DESIGN.md` (impeccable mirror) only — no raw hex/palette classes; `font-num` + `tabular-nums` on all numbers; update `ui-registry.md` after components ship.
 - **DB:** schema only in `apps/api/src/db/schema.ts`; migrations via `drizzle-kit`; no raw SQL in app code.
 - **Secrets:** never write real keys/tokens into tracked files. `.env.example` is the only env contract.
+- **Git boundary:** harness stays tracked (`AGENTS.md`, `.clinerules`, `context/*`, skills, `skills-lock.json`); dev-process artifacts are local-only and gitignored (`memory.md`, `skill-observations/`, `skill-updates/`, `docs/superpowers/plans/`, `.claude/settings.local.json`, `ai_studio_code.txt`, `.impeccable/*` except `design.json`). Never `git add -f` them.
 
 ## 4. Feature lifecycle
 
@@ -34,7 +35,7 @@ Cline-specific working rules for this repo. `AGENTS.md` and `context/*` are the 
   3. **Live verification** for user-visible features: headless-puppeteer pass over the real UI — happy path + one unhappy path, real clicks (no synthetic submit events), console sweep, reload/persistence where applicable. "Verified visually" only from an executed session or explicit user confirmation.
 - **Contract tests:** API endpoints whose responses the client zod-parses must have specs asserting the response shape against the shared schema (status codes alone are not contracts); HTTP error mocks use the `HttpErrorResponse` shape (`{ error: { message } }`), never `new Error(...)`
 - **One commit per feature.** Do the TDD red/green cycles uncommitted; at "done", deliver everything as a single `feat(<scope>): <feature>` commit (plus the tracker/memory update, either in the same commit or one `chore(memory)` commit). Squash intermediate commits if any were made.
-- After every feature: update `context/progress-tracker.md`, `context/ui-registry.md`, and `memory.md` (via `/remember save` before commits)
+- After every feature: update `context/progress-tracker.md`, `context/ui-registry.md`, and `memory.md` (via `/remember save` before commits — `memory.md` is local-only and never staged)
 
 ## 5. Failure protocol
 
@@ -49,4 +50,4 @@ Cline-specific working rules for this repo. `AGENTS.md` and `context/*` are the 
 
 ## 7. Session end
 
-- `/remember save` (edits `memory.md` — now committed to git), verify working tree state, summarize next steps in 3 bullets.
+- `/remember save` (edits `memory.md` — local-only, gitignored; never commit it), verify working tree state, summarize next steps in 3 bullets.

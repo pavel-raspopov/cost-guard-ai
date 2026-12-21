@@ -45,7 +45,8 @@ Read in this exact order before any implementation:
 - All numeric UI uses `font-num` + `tabular-nums`.
 - Angular `angularCompilerOptions.strict` stays ON (`strictTemplates`) — template type errors are compile errors, not runtime surprises.
 - Update `context/progress-tracker.md` and `context/ui-registry.md` after every feature.
-- Before any third-party library — load its installed skill (if any), then read `context/library-docs.md`.
+- Before any third-party library — load its installed skill (if any), read `context/library-docs.md`, and pull current docs via Context7 MCP (`resolve-library-id` → `query-docs`) or the `find-docs` skill.
+- Dev-process artifacts (`memory.md`, `skill-observations/`, `skill-updates/`, `docs/superpowers/plans/`, `.claude/settings.local.json`, `ai_studio_code.txt`, `.impeccable/*` except `design.json`) are gitignored and local-only — never commit them. Harness files (`AGENTS.md`, `.clinerules`, `context/*`, skills, `skills-lock.json`) stay tracked.
 - **User-visible features are "done" only after live browser verification** (puppeteer: real clicks, unhappy path, console sweep) and contract tests asserting API responses against the shared zod schemas — see the verification-before-completion skill's "verification ladder".
 - If the same problem persists after one corrective prompt — stop immediately and run `/recover`.
 - Angular: zoneless + signals + new control flow only. NestJS: ESM + modular (DTO→service→repository). Drizzle: schema in `apps/api/src/db/schema.ts`, migrations via drizzle-kit.
@@ -58,6 +59,8 @@ Skills are installed in-repo (vendored) so any agent runtime (Cline, Claude Code
 - **Superpowers + JS-Mastery suite:** `./.agents/skills/<name>/SKILL.md` (architect, brainstorming, writing-plans, executing-plans, test-driven-development, systematic-debugging, verification-before-completion, feature-review, recover, remember, imprint, using-superpowers, tailwind-*).
 - **Task observer:** `./.claude/skills/task-observer/SKILL.md`.
 - **Impeccable (design):** `./.cursor/skills/impeccable/SKILL.md` + `scripts/`; run `node .cursor/skills/impeccable/scripts/context.mjs` once per UI session.
+- **Documentation lookup:** `./.agents/skills/find-docs/SKILL.md` (Context7 CLI `npx ctx7@latest library|docs`); Context7 MCP is configured in `opencode.json` + `.mcp.json`.
+- **Security & hardening:** `./.agents/skills/security-and-hardening/SKILL.md` — use for input handling, auth, secrets, third-party integrations (keys, webhooks).
 - **Orca CLI (remote ops):** Cline built-in; see its skill before invoking.
 
 `skills-lock.json` at repo root records the pinned source/path of every skill.
@@ -81,7 +84,7 @@ Impeccable is vendored at `.cursor/skills/impeccable/` (update with `pnpm skills
 - `/verification-before-completion` – before marking task complete. Test, build, and validate.
 - `/feature-review` – the custom 3-layer review. Run before demo or when something feels off.
 - `/recover` — when something breaks after one failed correction.
-- `/remember save` — end of session **and always before a git commit** (writes `memory.md`, which is now committed to git). `/remember restore` — when returning after a multi-session feature.
+- `/remember save` — end of session **and always before a git commit** (writes `memory.md` — local-only, gitignored, never committed). `/remember restore` — when returning after a multi-session feature.
 - `/task-observer` – optional session watcher for skill improvement observations.
 - `/imprint` — after any new UI component. Capture patterns for `context/ui-registry.md`.
 - `/impeccable <command>` – design guidance for frontend work (`init`, `audit`, `critique`, `polish`).
@@ -128,4 +131,4 @@ A personal AI-token & SaaS-subscription budget tracker: a live Angular dashboard
 
 - Personal/portfolio product: **no billing/plans** — do not introduce Stripe or pricing gates.
 - Compose (dev: PG only; prod: real images + Caddy) is the guaranteed path; k8s manifests are validated (kubeconform) and optionally run via k3d/k3s.
-- Prefer official docs over training data (APIs change — see `library-docs.md`).
+- Prefer official docs over training data (APIs change — see `library-docs.md`; use Context7 MCP or the `find-docs` skill for current API details).

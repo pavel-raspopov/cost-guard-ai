@@ -30,23 +30,16 @@ pgdata/
 .DS_Store
 Thumbs.db
 
-# ---- Impeccable design tool: ephemeral runtime state only. ----
-# Shared artifacts stay tracked (config.json, live/config.json, design.json, critique/*.md).
-.impeccable/config.local.json
-.impeccable/hook.cache.json
-.impeccable/hook.pending.json
-.impeccable/*.png
-.impeccable/live/server.json
-.impeccable/live/sessions/
-.impeccable/live/previews/
-.impeccable/live/annotations/
-.impeccable/live/cache/
-.impeccable/live/manual-edit-apply-transaction.json
-.impeccable/live/manual-edit-events.jsonl
-.impeccable/live/manual-edit-evidence/
-.impeccable/live/pending-manual-edits.json
-.impeccable/live/*.png
+# ---- Impeccable design tool: only design.json is tracked; everything else stays local ----
+.impeccable/*
+!.impeccable/design.json
 
-# ---- AI-agent session/observation logs (tracked: memory.md, skills-lock.json) ----
-skill-observations/**/*.bak*
-skill-observations/last-review-date.txt
+# ---- Dev-process artifacts: local only, never committed ----
+# The harness (AGENTS.md, .clinerules, context/*, .agents/skills, .claude/skills,
+# .cursor/skills, skills-lock.json) stays tracked; session/process details stay local.
+memory.md
+skill-observations/
+skill-updates/
+docs/superpowers/plans/
+.claude/settings.local.json
+ai_studio_code.txt

@@ -18,6 +18,8 @@
     "verification-before-completion": { "source": "local", "sourceType": "local", "skillPath": ".agents/skills/verification-before-completion/SKILL.md", "computedHash": "" },
     "writing-plans": { "source": "local", "sourceType": "local", "skillPath": ".agents/skills/writing-plans/SKILL.md", "computedHash": "" },
     "task-observer": { "source": "local", "sourceType": "local", "skillPath": ".claude/skills/task-observer/SKILL.md", "computedHash": "" },
+    "find-docs": { "source": "local", "sourceType": "local", "skillPath": ".agents/skills/find-docs/SKILL.md", "computedHash": "" },
+    "security-and-hardening": { "source": "local", "sourceType": "local", "skillPath": ".agents/skills/security-and-hardening/SKILL.md", "computedHash": "" },
     "impeccable": { "source": "local", "sourceType": "local", "skillPath": ".cursor/skills/impeccable/SKILL.md", "computedHash": "" },
     "orca-cli": { "source": "local", "sourceType": "builtin", "skillPath": "skills/orca-cli/SKILL.md", "computedHash": "" }
   }
