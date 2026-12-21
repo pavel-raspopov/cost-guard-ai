@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import {
-  authResponseSchema,
+  telegramAuthResponseSchema,
   telegramAuthSchema,
   type AuthUser,
 } from '@costguard/shared';
@@ -73,7 +73,7 @@ export class TelegramService {
           withCredentials: true,
         }),
       );
-      const parsed = authResponseSchema.parse(res);
+      const parsed = telegramAuthResponseSchema.parse(res);
       this.userSignal.set(parsed.user);
       this.tokenSignal.set(parsed.token);
       this.previewSignal.set(false);

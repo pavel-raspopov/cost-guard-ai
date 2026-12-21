@@ -1,6 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { AppService } from './app.service.js';
+import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { AppService, type HealthStatus } from './app.service.js';
 
 @ApiTags('meta')
 @Controller()
@@ -14,8 +14,10 @@ export class AppController {
   }
 
   @Get('health')
-  @ApiOperation({ summary: 'Liveness probe' })
-  getHealth() {
+  @ApiOperation({ summary: 'Readiness probe (checks database connectivity)' })
+  @ApiResponse({ status: 200, description: 'API and database are ready' })
+  @ApiResponse({ status: 503, description: 'Database unavailable' })
+  getHealth(): Promise<HealthStatus> {
     return this.appService.getHealth();
   }
 }

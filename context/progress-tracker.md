@@ -7,7 +7,7 @@ Update this file after every completed feature. Any agent reading this should im
 ## Current Status
 
 **Phase:** Phase 1 — Auth + Shell — 02 Auth API **done** ✓ · 03 Web shell **done** ✓ · 04 Telegram Mini App shell **done** ✓ · **Phase 1 signed off** (21-step live checklist, 2026-08-31)
-**Last completed:** Phase 1 QA sweep (41/41 live assertions) + 4 bug fixes + workflow hardening (see Notes)
+**Last completed:** Pre-Phase-2 security & production baseline (2026-12-21 — cookie/JWT/env/rate-limit/helmet/origin-guard/health/shutdown/alert_events dedupe; see Notes)
 **Next / open point:** Phase 2 — 05 Connections · **read "Deferred items & follow-ups" below before planning any phase**
 
 ## Deferred items & follow-ups (scheduled — do not lose these)
@@ -37,6 +37,7 @@ Standing rules already permanent (not deferred): contract tests vs shared zod sc
 - [x] 02 Auth API
 - [x] 03 Web shell
 - [x] 04 Telegram Mini App shell
+- [x] Pre-Phase-2 security & prod baseline (hardening block, 2026-12-21)
 
 ### Phase 2 — Ledger (real data)
 
@@ -71,6 +72,7 @@ Standing rules already permanent (not deferred): contract tests vs shared zod sc
 
 ## Notes
 
+- 2026-12-21 **Pre-Phase-2 security & production baseline done** (one hardening commit; Phase 2 features untouched). Session cookie `secure: true` in production via shared `sessionCookieOptions`/`sessionCookieClearOptions` (auth + telegram controllers); web login/register response is cookie-only `{ user }` (`userResponseSchema`), `/telegram/auth` keeps `{ user, token }` (`telegramAuthResponseSchema`); registration gate `REGISTRATION_ENABLED` (404 when off, default false in prod); `@nestjs/throttler` global 120/60s + login 5 / register 10 / telegram-auth 10 (env `RATE_LIMIT_*`), Express `trust proxy` from `TRUST_PROXY` (default 1 prod / false dev); zod env validation at bootstrap (`config/env.ts`, JWT_SECRET ≥32 + non-`change-me`, TELEGRAM_BOT_TOKEN required — runtime 500 workaround removed); `/docs` public dev/test, disabled in prod unless `SWAGGER_USER`+`SWAGGER_PASSWORD` (HTTP Basic auth); `helmet()` defaults + global `OriginGuard` (allow `PUBLIC_WEB_URL`/same-origin, Bearer-only when Origin/Referer missing); `app.enableShutdownHooks()` + `DbShutdownService` closes postgres pool; `/health` checks `SELECT 1` → 503 when DB down; `alert_events.period_key` + unique index `(budget_id, threshold_pct, period_key)` migration `0001_premium_pyro.sql`. Docs updated: `.env.example`, `context/architecture.md`. Deferred items unchanged (no Redis, JWT denylist, pino, Docker/k8s in this block).
 - 2026-08-28 **Phase 0 complete.** Workspace green end-to-end: `pnpm build` (3/3), `pnpm test` (23 tests), `pnpm typecheck`, `pnpm lint` (0 errors). Docker Postgres 17 up on host port **5433** (5432 was already allocated on this machine). Migration `0000_tough_zuras.sql` applied; seed inserted demo user → 120 usage rows, 3 subscriptions, 1 budget. API smoke: `GET /api/v1/health` ok, `/docs` 200.
 - Toolchain gotchas captured in `memory.md`: pnpm 11 `allowBuilds` (renamed from `onlyBuiltDependencies`) for native postinstall scripts; `@telegram-apps/server` → `@telegram-apps/init-data-node`; `@nestjs/swagger` must be `^12` (matches Nest 12); Git-Bash wraps `node` in `winpty` (background servers need `command node …`); money sub-cent formatting = 6 dp.
 - 2026-08-31 **04 Telegram Mini App shell done.** API: `apps/api/src/modules/telegram/` — `POST /telegram/auth` (zod `telegramAuthSchema` from shared dto), service validates raw initData server-side with `@telegram-apps/init-data-node` (`validate` expiresIn 86400 + `parse`), upserts telegram-only user by `telegram_user_id`, reuses `AuthService.signSession`; module imports `DbModule`+`AuthModule`. 5 service tests incl. hand-signed initData via `sign()` (test bot token), tampered/expired/no-user → 401. Web: `apps/web/src/app/telegram/` — `telegram-sdk.ts` (`TELEGRAM_SDK` InjectionToken adapter; SDK imported **lazily** via dynamic import — static import of `@telegram-apps/sdk` broke the Angular vitest JIT pipeline), `telegram.service.ts` signal store (`bootstrap()` → initData auth or preview mode w/ `PREVIEW_USER`), `shell.ts` (header + preview banner + sticky bottom nav 3 tabs), `pages/today.ts` hero (TODAY_MOCKS deterministic µUSD), routes `/telegram{/budgets,/settings}` reusing dashboard Placeholder. Tests 76+ green repo-wide (api 32, web 44). Live smoke: hand-signed initData → 200 + httpOnly `cg_token`, re-auth idempotent, tampered → 401. Plan: `docs/superpowers/plans/2026-08-31-telegram-mini-app-shell.md`. Gotchas: `pnpm --filter … exec vitest run` fails for web (JIT compiler) — use `pnpm -C apps/web test` / root `pnpm test`; async `sdk.detect()` needs a microtask flush before `expectOne` in specs; privacy-redaction layer also rewrites **tool display output** (read_files showed `[PHONE]` that was never on disk — verify with boolean probes, not by trusting displayed content).

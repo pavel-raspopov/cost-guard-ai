@@ -3,10 +3,10 @@ import { Injectable, InjectionToken, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   AuthUser,
-  authResponseSchema,
   authUserSchema,
   loginSchema,
   registerSchema,
+  userResponseSchema,
 } from '@costguard/shared';
 import { catchError, firstValueFrom, map, of } from 'rxjs';
 
@@ -53,7 +53,7 @@ export class AuthService {
     const res = await firstValueFrom(
       this.http.post<unknown>(`${this.baseUrl}/auth/register`, body, { withCredentials: true }),
     );
-    const parsed = authResponseSchema.parse(res);
+    const parsed = userResponseSchema.parse(res);
     this.userSignal.set(parsed.user);
     return parsed.user;
   }
@@ -63,7 +63,7 @@ export class AuthService {
     const res = await firstValueFrom(
       this.http.post<unknown>(`${this.baseUrl}/auth/login`, body, { withCredentials: true }),
     );
-    const parsed = authResponseSchema.parse(res);
+    const parsed = userResponseSchema.parse(res);
     this.userSignal.set(parsed.user);
     return parsed.user;
   }

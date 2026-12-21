@@ -96,13 +96,6 @@ describe('TelegramService.authenticate', () => {
     );
   });
 
-  it('fails loudly (500) when TELEGRAM_BOT_TOKEN is configured empty', async () => {
-    const { service } = makeService(undefined, '');
-    await expect(service.authenticate(signedInitData())).rejects.toBeInstanceOf(
-      InternalServerErrorException,
-    );
-  });
-
   it('recovers when a concurrent auth wins the upsert (unique violation)', async () => {
     const winner = makeDbRow();
     const findFirstResults: unknown[] = [undefined, winner];

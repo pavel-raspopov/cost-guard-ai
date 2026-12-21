@@ -47,12 +47,12 @@ describe('AuthService', () => {
     expect(service.user()).toBeNull();
   });
 
-  it('login() posts validated credentials and parses the auth response', async () => {
+  it('login() posts validated credentials and parses the user response (cookie carries the JWT)', async () => {
     const service = TestBed.inject(AuthService);
     const promise = service.login(testEmail, 'hunter22');
     const req = http.expectOne('http://localhost:3000/api/v1/auth/login');
     expect(req.request.body).toEqual({ email: testEmail, password: 'hunter22' });
-    req.flush({ user: fakeUser, token: 'jwt-value' });
+    req.flush({ user: fakeUser });
     expect(await promise).toEqual(fakeUser);
     expect(service.user()).toEqual(fakeUser);
   });

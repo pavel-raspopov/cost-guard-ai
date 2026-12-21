@@ -31,13 +31,8 @@ export class TelegramService {
   ) {}
 
   async authenticate(rawInitData: string): Promise<AuthSessionUser> {
+    // Startup env validation guarantees TELEGRAM_BOT_TOKEN is non-empty.
     const botToken = this.config.getOrThrow<string>('TELEGRAM_BOT_TOKEN');
-    if (!botToken) {
-      // Fail loudly on misconfiguration instead of a misleading 401.
-      throw new InternalServerErrorException(
-        'Telegram auth is not configured (TELEGRAM_BOT_TOKEN is empty)',
-      );
-    }
     try {
       validate(rawInitData, botToken, { expiresIn: INIT_DATA_MAX_AGE_SECONDS });
     } catch {

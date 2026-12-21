@@ -17,60 +17,70 @@ const SESSION_USER = {
   timezone: 'UTC',
 };
 
-describe('AuthController (e2e, mocked service)', () => {
-  let app: INestApplication;
-  let server: Server;
-  let jwtService: JwtService;
-
-  const authServiceMock: {
-    register: ReturnType<typeof vi.fn>;
-    validateUser: ReturnType<typeof vi.fn>;
-    signSession: ReturnType<typeof vi.fn>;
-    findById: ReturnType<typeof vi.fn<() => Promise<AuthSessionUser | null>>>;
-  } = {
+function makeAuthServiceMock() {
+  return {
     register: vi.fn(async () => SESSION_USER),
     validateUser: vi.fn(async () => SESSION_USER),
     signSession: vi.fn(async () => 'signed-token-value'),
     findById: vi.fn(async (): Promise<AuthSessionUser | null> => SESSION_USER),
   };
+}
+
+async function createApp(configValues: Record<string, unknown>) {
+  const authService = makeAuthServiceMock();
+  const moduleRef = await Test.createTestingModule({
+    controllers: [AuthController],
+    providers: [
+      { provide: AuthService, useValue: authService },
+      {
+        provide: JwtService,
+        useValue: new JwtService({ secret: 'test-secret-for-specs' }),
+      },
+      { provide: ConfigService, useValue: new ConfigService(configValues) },
+    ],
+  }).compile();
+
+  const app = moduleRef.createNestApplication();
+  await app.init();
+  return {
+    app,
+    server: app.getHttpServer() as Server,
+    jwtService: app.get(JwtService),
+    authService,
+  };
+}
+
+describe('AuthController (e2e, mocked service)', () => {
+  let app: INestApplication;
+  let server: Server;
+  let jwtService: JwtService;
+  let authService: ReturnType<typeof makeAuthServiceMock>;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({
-      controllers: [AuthController],
-      providers: [
-        { provide: AuthService, useValue: authServiceMock },
-        {
-          provide: JwtService,
-          useValue: new JwtService({ secret: 'test-secret-for-specs' }),
-        },
-        {
-          provide: ConfigService,
-          useValue: new ConfigService({ JWT_EXPIRES_IN: '7d' }),
-        },
-      ],
-    }).compile();
-
-    app = moduleRef.createNestApplication();
-    await app.init();
-    server = app.getHttpServer();
-    jwtService = app.get(JwtService);
+    const created = await createApp({ JWT_EXPIRES_IN: '7d' });
+    app = created.app;
+    server = created.server;
+    jwtService = created.jwtService;
+    authService = created.authService;
   });
 
   afterAll(async () => {
     await app?.close();
   });
 
-  it('POST /auth/register sets an httpOnly session cookie and returns the user', async () => {
+  it('POST /auth/register sets an httpOnly session cookie and returns only the user (no token)', async () => {
     const res = await request(server)
       .post('/auth/register')
       .send({ email: EMAIL, password: 'longenough1' })
       .expect(201);
-    expect(res.body.user.email).toBe(EMAIL);
-    expect(res.body.token).toBe('signed-token-value');
+    expect(res.body).toEqual({ user: SESSION_USER });
+    expect('token' in res.body).toBe(false);
     const cookie = res.headers['set-cookie'][0] as string;
     expect(cookie).toContain('cg_token=signed-token-value');
     expect(cookie.toLowerCase()).toContain('httponly');
     expect(cookie.toLowerCase()).toContain('samesite=lax');
+    // Dev over localhost HTTP → no Secure flag.
+    expect(cookie.toLowerCase()).not.toContain('secure');
   });
 
   it('POST /auth/register rejects an invalid payload with 400', async () => {
@@ -81,7 +91,7 @@ describe('AuthController (e2e, mocked service)', () => {
   });
 
   it('POST /auth/login returns 401 on bad credentials', async () => {
-    authServiceMock.validateUser.mockRejectedValueOnce(
+    authService.validateUser.mockRejectedValueOnce(
       new UnauthorizedException('Invalid email or password'),
     );
     await request(server)
@@ -90,12 +100,14 @@ describe('AuthController (e2e, mocked service)', () => {
       .expect(401);
   });
 
-  it('POST /auth/login sets the session cookie on success', async () => {
+  it('POST /auth/login sets the session cookie on success and omits token from the body', async () => {
     const res = await request(server)
       .post('/auth/login')
       .send({ email: EMAIL, password: 'longenough1' })
       .expect(200);
     expect(res.headers['set-cookie'][0]).toContain('cg_token=');
+    expect(res.body).toEqual({ user: SESSION_USER });
+    expect('token' in res.body).toBe(false);
   });
 
   it('GET /auth/me returns 401 without a token', async () => {
@@ -122,7 +134,7 @@ describe('AuthController (e2e, mocked service)', () => {
   });
 
   it('GET /auth/me returns 401 when the session user no longer exists', async () => {
-    authServiceMock.findById.mockResolvedValueOnce(null);
+    authService.findById.mockResolvedValueOnce(null);
     const token = await jwtService.signAsync({
       sub: SESSION_USER.id,
       email: EMAIL,
@@ -138,5 +150,71 @@ describe('AuthController (e2e, mocked service)', () => {
     expect(res.body).toEqual({ ok: true });
     const cookie = res.headers['set-cookie'][0] as string;
     expect(cookie).toContain('cg_token=;');
+  });
+
+  describe('registration gate', () => {
+    it('disables POST /auth/register by default in production (404)', async () => {
+      const prod = await createApp({ NODE_ENV: 'production', JWT_EXPIRES_IN: '7d' });
+      try {
+        await request(prod.server)
+          .post('/auth/register')
+          .send({ email: EMAIL, password: 'longenough1' })
+          .expect(404);
+        expect(prod.authService.register).not.toHaveBeenCalled();
+      } finally {
+        await prod.app.close();
+      }
+    });
+
+    it('honours REGISTRATION_ENABLED=false in dev (404)', async () => {
+      const appOff = await createApp({ REGISTRATION_ENABLED: 'false' });
+      try {
+        await request(appOff.server)
+          .post('/auth/register')
+          .send({ email: EMAIL, password: 'longenough1' })
+          .expect(404);
+      } finally {
+        await appOff.app.close();
+      }
+    });
+
+    it('allows POST /auth/register in production when REGISTRATION_ENABLED=true', async () => {
+      const prod = await createApp({
+        NODE_ENV: 'production',
+        REGISTRATION_ENABLED: 'true',
+      });
+      try {
+        const res = await request(prod.server)
+          .post('/auth/register')
+          .send({ email: EMAIL, password: 'longenough1' })
+          .expect(201);
+        expect(res.body).toEqual({ user: SESSION_USER });
+        const cookie = res.headers['set-cookie'][0] as string;
+        expect(cookie.toLowerCase()).toContain('secure');
+      } finally {
+        await prod.app.close();
+      }
+    });
+  });
+
+  describe('production cookie hardening', () => {
+    it('marks the session cookie Secure in production and clears with Secure too', async () => {
+      const prod = await createApp({ NODE_ENV: 'production', JWT_EXPIRES_IN: '7d' });
+      try {
+        const login = await request(prod.server)
+          .post('/auth/login')
+          .send({ email: EMAIL, password: 'longenough1' })
+          .expect(200);
+        const setCookie = login.headers['set-cookie'][0] as string;
+        expect(setCookie.toLowerCase()).toContain('secure');
+        expect(setCookie.toLowerCase()).toContain('httponly');
+
+        const logout = await request(prod.server).post('/auth/logout').expect(200);
+        const clearCookie = logout.headers['set-cookie'][0] as string;
+        expect(clearCookie.toLowerCase()).toContain('secure');
+      } finally {
+        await prod.app.close();
+      }
+    });
   });
 });

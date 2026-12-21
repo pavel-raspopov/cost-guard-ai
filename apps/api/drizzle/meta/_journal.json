@@ -8,6 +8,13 @@
       "when": 1787930127957,
       "tag": "0000_tough_zuras",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797869734264,
+      "tag": "0001_premium_pyro",
+      "breakpoints": true
     }
   ]
 }

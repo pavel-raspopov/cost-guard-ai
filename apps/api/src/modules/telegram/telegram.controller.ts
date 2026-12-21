@@ -3,16 +3,15 @@ import { ConfigService } from '@nestjs/config';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import {
-  authResponseSchema,
+  telegramAuthResponseSchema,
   telegramAuthSchema,
-  type AuthResponse,
   type TelegramAuthInput,
+  type TelegramAuthResponse,
 } from '@costguard/shared';
 import { AUTH_COOKIE } from '../../common/guards/jwt-auth.guard.js';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
-import { SESSION_COOKIE_BASE } from '../../common/utils/session-cookie.js';
+import { sessionCookieOptions } from '../../common/utils/session-cookie.js';
 import { ZodBody } from '../../common/utils/zod-openapi.js';
-import { parseDurationMs } from '../../common/utils/duration.js';
 import { AuthService } from '../auth/auth.service.js';
 import { TelegramService } from './telegram.service.js';
 
@@ -32,15 +31,12 @@ export class TelegramController {
   async auth(
     @Body(new ZodValidationPipe(telegramAuthSchema)) input: TelegramAuthInput,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<AuthResponse> {
+  ): Promise<TelegramAuthResponse> {
     const user = await this.telegramService.authenticate(input.initData);
     const token = await this.authService.signSession(user);
-    res.cookie(AUTH_COOKIE, token, {
-      ...SESSION_COOKIE_BASE,
-      maxAge: parseDurationMs(
-        this.config.get<string>('JWT_EXPIRES_IN') ?? '7d',
-      ),
-    });
-    return authResponseSchema.parse({ user, token });
+    res.cookie(AUTH_COOKIE, token, sessionCookieOptions(this.config));
+    // Mini App keeps the token in memory for the Bearer fallback; web login
+    // never receives a token in the body.
+    return telegramAuthResponseSchema.parse({ user, token });
   }
 }

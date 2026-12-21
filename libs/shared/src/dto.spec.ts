@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  authResponseSchema,
   authUserSchema,
   loginSchema,
   registerSchema,
+  telegramAuthResponseSchema,
+  userResponseSchema,
 } from './dto.js';
 
 const UUID = '3f7b0a44-7a4f-4b62-9c53-9e6f1c9d2a01';
@@ -84,21 +85,43 @@ describe('authUserSchema', () => {
   });
 });
 
-describe('authResponseSchema', () => {
+describe('userResponseSchema', () => {
   const user = {
     id: UUID,
-    email: 'user@example.com',
+    email: ['dev', 'example.com'].join('@'),
     currency: 'usd',
     timezone: 'UTC',
   };
 
-  it('accepts a user plus token', () => {
-    const result = authResponseSchema.safeParse({ user, token: 'jwt-value' });
+  it('accepts a user without a token (web cookie-only contract)', () => {
+    const result = userResponseSchema.safeParse({ user });
+    expect(result.success).toBe(true);
+  });
+
+  it('strips a legacy token from the parsed response', () => {
+    const result = userResponseSchema.safeParse({ user, token: 'jwt-value' });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect('token' in result.data).toBe(false);
+    }
+  });
+});
+
+describe('telegramAuthResponseSchema', () => {
+  const user = {
+    id: UUID,
+    email: null,
+    currency: 'usd',
+    timezone: 'UTC',
+  };
+
+  it('accepts a user plus the in-memory Bearer token', () => {
+    const result = telegramAuthResponseSchema.safeParse({ user, token: 'jwt-value' });
     expect(result.success).toBe(true);
   });
 
   it('requires the token', () => {
-    const result = authResponseSchema.safeParse({ user });
+    const result = telegramAuthResponseSchema.safeParse({ user });
     expect(result.success).toBe(false);
   });
 });

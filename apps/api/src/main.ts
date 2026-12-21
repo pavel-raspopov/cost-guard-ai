@@ -1,39 +1,47 @@
 import { fileURLToPath } from 'node:url';
 import { NestFactory } from '@nestjs/core';
 import { Logger } from '@nestjs/common';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { ConfigService } from '@nestjs/config';
+import helmet from 'helmet';
 import { AppModule } from './app.module.js';
+import { parseTrustProxy } from './config/env.js';
+import { configureSwagger } from './config/swagger.js';
 
-// Dev convenience: load repo-root `.env` before ConfigModule/Db bootstrap.
+// Dev convenience: load repo-root `.env` before ConfigModule validation runs.
 try {
-  process.loadEnvFile(fileURLToPath(new URL('../../.env', import.meta.url)));
+  process.loadEnvFile(fileURLToPath(new URL('../../../.env', import.meta.url)));
 } catch {
   /* no local .env — rely on ambient environment variables */
 }
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  const config = app.get(ConfigService);
   const logger = new Logger('Bootstrap');
 
   app.setGlobalPrefix('api/v1');
+  app.enableShutdownHooks();
+  app.use(helmet());
+
+  const express = app.getHttpAdapter().getInstance() as {
+    set: (setting: string, value: unknown) => void;
+  };
+  express.set(
+    'trust proxy',
+    parseTrustProxy(config.get<string>('TRUST_PROXY'), config.get<string>('NODE_ENV')),
+  );
+
   app.enableCors({
-    origin: process.env.PUBLIC_WEB_URL ?? 'http://localhost:4200',
+    origin: config.get<string>('PUBLIC_WEB_URL'),
     credentials: true,
   });
 
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('CostGuard AI API')
-    .setDescription('AI token & SaaS subscription budget tracker')
-    .setVersion('0.1.0')
-    .addBearerAuth()
-    .build();
-  const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('docs', app, document);
+  const swaggerAccess = configureSwagger(app, config);
 
-  const port = process.env.PORT ?? 3000;
+  const port = config.get<number>('PORT') ?? 3000;
   await app.listen(port);
   logger.log(
-    `API listening on http://localhost:${port}/api/v1 — docs at /docs`,
+    `API listening on http://localhost:${port}/api/v1 — docs: ${swaggerAccess === 'disabled' ? 'disabled' : `/${'docs'} (${swaggerAccess})`}`,
   );
 }
 await bootstrap();

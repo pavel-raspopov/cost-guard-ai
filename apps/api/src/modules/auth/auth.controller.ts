@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   HttpCode,
+  NotFoundException,
   Post,
   Res,
   UnauthorizedException,
@@ -12,21 +13,24 @@ import { ConfigService } from '@nestjs/config';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import {
-  authResponseSchema,
   authUserSchema,
   loginSchema,
   registerSchema,
-  type AuthResponse,
+  userResponseSchema,
   type AuthUser,
   type LoginInput,
   type RegisterInput,
+  type UserResponse,
 } from '@costguard/shared';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { AUTH_COOKIE, JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
-import { SESSION_COOKIE_BASE } from '../../common/utils/session-cookie.js';
+import { isRegistrationEnabled } from '../../config/env.js';
+import {
+  sessionCookieClearOptions,
+  sessionCookieOptions,
+} from '../../common/utils/session-cookie.js';
 import { ZodBody } from '../../common/utils/zod-openapi.js';
-import { parseDurationMs } from '../../common/utils/duration.js';
 import type { AuthUser as Identity } from '../../common/types.js';
 import { AuthService, type AuthSessionUser } from './auth.service.js';
 
@@ -40,11 +44,14 @@ export class AuthController {
 
   @Post('register')
   @ZodBody(registerSchema)
-  @ApiOperation({ summary: 'Create an account and start a session' })
+  @ApiOperation({ summary: 'Create an account and start a session (cookie only)' })
   async register(
     @Body(new ZodValidationPipe(registerSchema)) input: RegisterInput,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<AuthResponse> {
+  ): Promise<UserResponse> {
+    if (!isRegistrationEnabled(this.config)) {
+      throw new NotFoundException('Registration is disabled');
+    }
     const user = await this.authService.register(input);
     return this.startSession(res, user);
   }
@@ -56,7 +63,7 @@ export class AuthController {
   async login(
     @Body(new ZodValidationPipe(loginSchema)) input: LoginInput,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<AuthResponse> {
+  ): Promise<UserResponse> {
     const user = await this.authService.validateUser(input.email, input.password);
     return this.startSession(res, user);
   }
@@ -65,7 +72,7 @@ export class AuthController {
   @HttpCode(200)
   @ApiOperation({ summary: 'Clear the session cookie' })
   logout(@Res({ passthrough: true }) res: Response): { ok: true } {
-    res.clearCookie(AUTH_COOKIE, SESSION_COOKIE_BASE);
+    res.clearCookie(AUTH_COOKIE, sessionCookieClearOptions(this.config));
     return { ok: true };
   }
 
@@ -96,14 +103,10 @@ export class AuthController {
   private async startSession(
     res: Response,
     user: AuthSessionUser,
-  ): Promise<AuthResponse> {
+  ): Promise<UserResponse> {
     const token = await this.authService.signSession(user);
-    res.cookie(AUTH_COOKIE, token, {
-      ...SESSION_COOKIE_BASE,
-      maxAge: parseDurationMs(
-        this.config.get<string>('JWT_EXPIRES_IN') ?? '7d',
-      ),
-    });
-    return authResponseSchema.parse({ user, token });
+    res.cookie(AUTH_COOKIE, token, sessionCookieOptions(this.config));
+    // Web sessions ride only in the httpOnly cookie — never in the JSON body.
+    return userResponseSchema.parse({ user });
   }
 }

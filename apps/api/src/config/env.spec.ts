@@ -1,0 +1,119 @@
+import { ConfigService } from '@nestjs/config';
+import { describe, expect, it } from 'vitest';
+import {
+  isRegistrationEnabled,
+  parseTrustProxy,
+  validateEnv,
+} from './env.js';
+
+const VALID_ENV = {
+  NODE_ENV: 'development',
+  DATABASE_URL: 'postgres://costguard:costguard@localhost:5433/costguard',
+  JWT_SECRET: 'a'.repeat(48),
+  JWT_EXPIRES_IN: '7d',
+  PUBLIC_WEB_URL: 'http://localhost:4200',
+  TELEGRAM_BOT_TOKEN: '123456:ABC-DEF-test-token',
+};
+
+describe('validateEnv', () => {
+  it('accepts a valid environment and applies defaults', () => {
+    const env = validateEnv(VALID_ENV);
+    expect(env.NODE_ENV).toBe('development');
+    expect(env.PORT).toBe(3000);
+    expect(env.JWT_EXPIRES_IN).toBe('7d');
+    expect(env.RATE_LIMIT_TTL_MS).toBe(60_000);
+    expect(env.RATE_LIMIT_LOGIN_MAX).toBe(5);
+    expect(env.OPENROUTER_API_KEY).toBeUndefined();
+  });
+
+  it('fails fast listing every missing variable', () => {
+    expect(() => validateEnv({ NODE_ENV: 'development' })).toThrow(
+      /Invalid environment configuration/,
+    );
+    try {
+      validateEnv({ NODE_ENV: 'development' });
+    } catch (err) {
+      const message = (err as Error).message;
+      expect(message).toContain('DATABASE_URL');
+      expect(message).toContain('JWT_SECRET');
+      expect(message).toContain('PUBLIC_WEB_URL');
+      expect(message).toContain('TELEGRAM_BOT_TOKEN');
+    }
+  });
+
+  it('rejects an empty TELEGRAM_BOT_TOKEN', () => {
+    expect(() =>
+      validateEnv({ ...VALID_ENV, TELEGRAM_BOT_TOKEN: '   ' }),
+    ).toThrow(/TELEGRAM_BOT_TOKEN/);
+  });
+
+  it('rejects a short JWT_SECRET', () => {
+    expect(() =>
+      validateEnv({ ...VALID_ENV, JWT_SECRET: 'too-short' }),
+    ).toThrow(/at least 32 characters/);
+  });
+
+  it('rejects the change-me placeholder JWT_SECRET', () => {
+    expect(() =>
+      validateEnv({
+        ...VALID_ENV,
+        JWT_SECRET: 'change-me-to-a-long-random-hex-string-123456',
+      }),
+    ).toThrow(/change-me placeholder/);
+  });
+
+  it('rejects an invalid NODE_ENV / URL / boolean flag', () => {
+    expect(() => validateEnv({ ...VALID_ENV, NODE_ENV: 'staging' })).toThrow(
+      /NODE_ENV/,
+    );
+    expect(() =>
+      validateEnv({ ...VALID_ENV, PUBLIC_WEB_URL: 'not-a-url' }),
+    ).toThrow(/PUBLIC_WEB_URL/);
+    expect(() =>
+      validateEnv({ ...VALID_ENV, REGISTRATION_ENABLED: 'maybe' }),
+    ).toThrow(/REGISTRATION_ENABLED/);
+  });
+});
+
+describe('isRegistrationEnabled', () => {
+  it('defaults to true in dev/test and false in production', () => {
+    expect(
+      isRegistrationEnabled(new ConfigService({ NODE_ENV: 'development' })),
+    ).toBe(true);
+    expect(isRegistrationEnabled(new ConfigService({ NODE_ENV: 'test' }))).toBe(
+      true,
+    );
+    expect(
+      isRegistrationEnabled(new ConfigService({ NODE_ENV: 'production' })),
+    ).toBe(false);
+  });
+
+  it('honours explicit REGISTRATION_ENABLED overrides', () => {
+    expect(
+      isRegistrationEnabled(
+        new ConfigService({ NODE_ENV: 'production', REGISTRATION_ENABLED: 'true' }),
+      ),
+    ).toBe(true);
+    expect(
+      isRegistrationEnabled(
+        new ConfigService({ NODE_ENV: 'development', REGISTRATION_ENABLED: 'false' }),
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('parseTrustProxy', () => {
+  it('defaults to 1 in production and false in dev', () => {
+    expect(parseTrustProxy(undefined, 'production')).toBe(1);
+    expect(parseTrustProxy(undefined, 'development')).toBe(false);
+    expect(parseTrustProxy('', 'test')).toBe(false);
+  });
+
+  it('parses explicit values', () => {
+    expect(parseTrustProxy('false', 'production')).toBe(false);
+    expect(parseTrustProxy('0', 'production')).toBe(false);
+    expect(parseTrustProxy('true', 'development')).toBe(1);
+    expect(parseTrustProxy('2', 'production')).toBe(2);
+    expect(parseTrustProxy('loopback', 'production')).toBe('loopback');
+  });
+});

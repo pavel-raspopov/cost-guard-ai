@@ -43,11 +43,18 @@ export const authUserSchema = z.object({
 });
 export type AuthUser = z.infer<typeof authUserSchema>;
 
-export const authResponseSchema = z.object({
+/** Web login/register response — the session JWT rides only in the httpOnly cookie. */
+export const userResponseSchema = z.object({
+  user: authUserSchema,
+});
+export type UserResponse = z.infer<typeof userResponseSchema>;
+
+/** Telegram Mini App auth response — includes the in-memory Bearer token. */
+export const telegramAuthResponseSchema = z.object({
   user: authUserSchema,
   token: z.string().min(1),
 });
-export type AuthResponse = z.infer<typeof authResponseSchema>;
+export type TelegramAuthResponse = z.infer<typeof telegramAuthResponseSchema>;
 
 export const telegramAuthSchema = z.object({
   initData: z.string().min(1),

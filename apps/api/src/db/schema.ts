@@ -159,6 +159,9 @@ export const alertEvents = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     thresholdPct: integer('threshold_pct').notNull(),
+    // Budget-period key computed from the budget period + user timezone,
+    // e.g. '2026-12' (monthly) or '2026-W51' (weekly).
+    periodKey: text('period_key').notNull(),
     message: text('message').notNull(),
     deliveredAt: timestamp('delivered_at', { withTimezone: true })
       .notNull()
@@ -168,11 +171,12 @@ export const alertEvents = pgTable(
       .defaultNow(),
   },
   (t) => [
-    // One alert per (budget, threshold, day) — prevents re-run spam.
-    uniqueIndex('alert_events_budget_threshold_day_idx').on(
+    // One alert per (budget, threshold, period) — prevents re-run spam across
+    // the whole budget period (not just a single delivered_at day).
+    uniqueIndex('alert_events_budget_threshold_period_idx').on(
       t.budgetId,
       t.thresholdPct,
-      t.deliveredAt,
+      t.periodKey,
     ),
   ],
 );

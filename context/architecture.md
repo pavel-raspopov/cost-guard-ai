@@ -128,17 +128,18 @@ Indexes: `(user_id, occurred_at desc)`, `(connection_id, occurred_at)`.
 
 ### `alert_events`
 
-| Column        | Type              | Notes                              |
-| ------------- | ----------------- | ---------------------------------- |
-| id            | uuid PK           |                                    |
-| budget_id     | uuid FK → budgets |                                    |
-| user_id       | uuid FK           |                                    |
-| threshold_pct | integer           |                                    |
-| message       | text              |                                    |
-| delivered_at  | timestamptz       | dedupe key per (period, threshold) |
-| created_at    | timestamptz       |                                    |
+| Column        | Type              | Notes                                                               |
+| ------------- | ----------------- | ------------------------------------------------------------------- |
+| id            | uuid PK           |                                                                     |
+| budget_id     | uuid FK → budgets |                                                                     |
+| user_id       | uuid FK           |                                                                     |
+| threshold_pct | integer           |                                                                     |
+| period_key    | text              | budget period key: `'2026-12'` (monthly) / `'2026-W51'` (weekly)    |
+| message       | text              |                                                                     |
+| delivered_at  | timestamptz       | when the alert was delivered (not part of the dedupe key)           |
+| created_at    | timestamptz       |                                                                     |
 
-Unique constraint on `(budget_id, threshold_pct, delivered_at::date)` for the current period — prevents alert spam per re-run.
+`period_key` is computed from the budget `period` + the user's `timezone` (monthly `YYYY-MM`, weekly ISO `YYYY-Www`) and stored on insert. Unique index `alert_events_budget_threshold_period_idx` on `(budget_id, threshold_pct, period_key)` — one alert per threshold per budget period; re-runs / restarts never duplicate (the previous full-`delivered_at` index could not dedupe a period). Migration: `drizzle/0001_premium_pyro.sql`.
 ---
 
 ## Money & Forecast Rules
@@ -184,14 +185,17 @@ Mini App: initTelegramWebApp() → init({ credentials })
   → api sends initData over HTTPS to POST /telegram/auth
   → api validates HMAC-SHA256 with TELEGRAM_BOT_TOKEN (initData verification algorithm)
   → upsert users by telegram_user_id (or link if session user logged in)
-  → respond JWT (httpOnly cookie / short-lived bearer)
+  → set httpOnly cookie + respond { user, token } (token only for Mini App memory)
 ```
 
 **Session transport decision (2026-08-31 review):** the httpOnly `cg_token` cookie is the primary transport and requires web + API on **one registrable domain** in production (`SameSite=Lax` is same-site across subdomains; dev `localhost:4200 → localhost:3000` qualifies). Defense in depth for Telegram WebViews that block cross-site cookies: the Mini App keeps the `/telegram/auth` response token **in memory only** (never persisted) and sends `Authorization: Bearer` — the guard accepts both. No localStorage, ever.
 
 ### Web auth
 
-- `POST /auth/register`, `POST /auth/login` (email+password, argon2) → JWT in httpOnly cookie, CSRF-safe (SameSite=Lax, double-submit token).
+- `POST /auth/register`, `POST /auth/login` (email+password, argon2) → JWT in httpOnly cookie. **Auth response contract:** web login/register return `{ user }` only (`userResponseSchema` in `libs/shared`) — the JWT never appears in the JSON body. `POST /telegram/auth` returns `{ user, token }` (`telegramAuthResponseSchema`) for the Mini App in-memory Bearer fallback.
+- Registration gate: `POST /auth/register` returns 404 when `REGISTRATION_ENABLED` is off (default: true in dev/test, false in production unless explicitly enabled).
+- Cookie hardening: centralized `sessionCookieOptions` / `sessionCookieClearOptions` (`common/utils/session-cookie.ts`) — `httpOnly`, `SameSite=Lax`, `path=/`, `maxAge` from `JWT_EXPIRES_IN`, `secure: true` when `NODE_ENV=production` (false in dev for localhost HTTP); logout clears with the same attributes.
+- CSRF: `SameSite=Lax` + global `OriginGuard` on POST/PUT/PATCH/DELETE — Origin (or Referer fallback) must match `PUBLIC_WEB_URL` or the API's own origin; requests without Origin/Referer are allowed only with a valid `Authorization: Bearer` token (Mini App, curl, Swagger).
 - Guards on all `/dashboard/**` API routes; `@UseGuards(JwtAuthGuard)`.
 
 ---
@@ -210,13 +214,18 @@ Mini App: initTelegramWebApp() → init({ credentials })
 | telegram      | `/telegram/auth`, WS + bot webhook `/telegram/bot`                         |
 | forecast      | `/forecast/overview`                                                       |
 
-Swagger/OpenAPI at `/docs` (guard-protected with basic auth in prod).
+Swagger/OpenAPI at `/docs`. **Policy (2026-12-21):** public in dev/test; in production `/docs` (plus `/docs-json`, `/docs-yaml`) is **disabled** unless both `SWAGGER_USER` and `SWAGGER_PASSWORD` are configured, in which case it requires HTTP Basic auth (timing-safe credential check).
 
 ---
 
-## Env Vars (expected — see `.env.example`)
+## Env Vars (validated at startup — see `.env.example` + `apps/api/src/config/env.ts`)
 
-`DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `OPENROUTER_BASE_URL`, `OPENROUTER_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET`, `PUBLIC_API_URL`, `PUBLIC_WEB_URL`, `USAGE_SYNC_CRON`, `BUDGET_CHECK_CRON`.
+- **Runtime:** `NODE_ENV` (development | test | production), `PORT` (default 3000), `TRUST_PROXY` (Express trust proxy; default 1 hop in production, false in dev).
+- **Required:** `DATABASE_URL`, `JWT_SECRET` (≥ 32 chars, `change-me…` placeholder rejected), `JWT_EXPIRES_IN` (default `7d`), `PUBLIC_WEB_URL`, `TELEGRAM_BOT_TOKEN` (non-empty; startup fails fast otherwise).
+- **Auth/security:** `REGISTRATION_ENABLED` (default true dev/test, false production), `SWAGGER_USER`, `SWAGGER_PASSWORD`, `RATE_LIMIT_TTL_MS` (60000), `RATE_LIMIT_GLOBAL_MAX` (120), `RATE_LIMIT_LOGIN_MAX` (5), `RATE_LIMIT_REGISTER_MAX` (10), `RATE_LIMIT_TELEGRAM_AUTH_MAX` (10).
+- **Optional (Phase 2 / bot):** `OPENROUTER_BASE_URL`, `OPENROUTER_API_KEY`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET`, `PUBLIC_API_URL`, `USAGE_SYNC_CRON`, `BUDGET_CHECK_CRON`.
+
+Startup runs a zod schema over the environment (`ConfigModule.forRoot({ validate: validateEnv })`) and throws a single error listing every missing/invalid variable.
 
 ---
 
@@ -246,4 +255,10 @@ Swagger/OpenAPI at `/docs` (guard-protected with basic auth in prod).
 - Encrypted secrets only: provider API keys AES-256-GCM server-side (key from env `ENCRYPTION_KEY`, derived from JWT_SECRET in dev).
 - Passwords hashed with argon2id. Telegram initData verified with HMAC (never trust client).
 - API never returns decrypted keys or raw JWT secrets. CORS locked to `PUBLIC_WEB_URL`.
+- **Env validation at bootstrap:** zod schema (`config/env.ts`) fails fast on missing/invalid vars; `JWT_SECRET` ≥ 32 chars and non-placeholder; `TELEGRAM_BOT_TOKEN` required (runtime empty-token workaround removed from `TelegramService`).
+- **Cookies:** `cg_token` is `httpOnly`, `SameSite=Lax`, `path=/`, `secure` in production; logout clears with identical attributes so the cookie is actually removed. Web auth responses carry `{ user }` only — never the JWT in JSON.
+- **Rate limiting:** `@nestjs/throttler` global default (120 req / 60 s per IP) + stricter per-route limits on `POST /auth/login` (5), `POST /auth/register` (10), `POST /telegram/auth` (10) — brute-force + argon2 memory-DoS protection; all limits configurable via `RATE_LIMIT_*` env. In-memory store (single instance; shared store deferred). `trust proxy` set from `TRUST_PROXY` so per-IP limits and secure cookies work behind Caddy.
+- **HTTP hardening:** `helmet()` default security headers on all API responses (CSP etc. sent by the API origin, not the separate Angular app origin); `OriginGuard` CSRF check for state-changing requests (see Web auth); `/docs` disabled in production unless `SWAGGER_USER` + `SWAGGER_PASSWORD` are set (then HTTP Basic auth).
+- **Lifecycle & readiness:** `app.enableShutdownHooks()` + `DbShutdownService` closes the postgres.js pool on shutdown (graceful restarts; future cron jobs can hook `onApplicationShutdown`); `GET /api/v1/health` runs `SELECT 1` and returns 503 when the database is unavailable.
+- **Deferred (unchanged):** Redis/caching, JWT revocation/denylist, CSRF double-submit token (origin check + SameSite=Lax + CORS cover current web flow), pino/observability stack, Docker/k8s/deploy work.
 - K8s secrets are placeholders; use Sealed Secrets / external secrets manager before any real deployment.
