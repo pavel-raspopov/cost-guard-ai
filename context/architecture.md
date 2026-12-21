@@ -2,18 +2,24 @@
 
 ## Stack (locked)
 
-| Layer      | Tool                                                       | Purpose                                     |
-| ---------- | ---------------------------------------------------------- | ------------------------------------------- |
-| Monorepo   | pnpm workspaces + Turborepo                                | Apps, shared lib, pipelined scripts         |
-| Web app    | Angular 22 (standalone, signals, **zoneless**)             | Dashboard + Telegram Mini App               |
-| Styling    | Tailwind CSS v4 `@theme` tokens                            | UI (dark-first)                             |
-| API        | NestJS 12 (ESM, TypeScript strict)                         | REST + WS + bot webhook                     |
-| Validation | zod (in `libs/shared`)                                     | DTOs shared by both apps                    |
-| Database   | PostgreSQL 17 + Drizzle ORM 0.45                           | Schema, queries, migrations (`drizzle-kit`) |
-| Telegram   | `@telegram-apps/sdk` 3.x (Mini App) + grammY (bot)         | Mobile surface + alerts                     |
-| Money      | integer µUSD (micro-dollars, bigint)                       | One unit across ledger, budgets, forecasts  |
-| Tests      | Vitest 4                                                   | Unit + component + integration              |
-| Delivery   | Docker Compose (dev/prod) + k8s manifests + GitHub Actions | Local → prod-like → optional k3s            |
+| Layer       | Tool                                                                              | Purpose                                                                                              |
+| ----------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Monorepo    | pnpm workspaces + Turborepo                                                       | Apps, shared lib, pipelined scripts                                                                  |
+| Web app     | Angular 22 (standalone, signals, **zoneless**)                                    | Dashboard + Telegram Mini App                                                                        |
+| Styling     | Tailwind CSS v4 `@theme` tokens                                                   | UI (dark-first)                                                                                      |
+| API         | NestJS 12 (ESM, TypeScript strict)                                                | REST + WS + bot webhook                                                                              |
+| Validation  | zod (in `libs/shared`)                                                            | DTOs shared by both apps                                                                             |
+| Database    | PostgreSQL 17 + Drizzle ORM 0.45                                                  | Schema, queries, migrations (`drizzle-kit`)                                                          |
+| Telegram    | `@telegram-apps/sdk` 3.x (Mini App) + grammY (bot)                                | Mobile surface + alerts                                                                              |
+| Money       | integer µUSD (micro-dollars, bigint)                                              | One unit across ledger, budgets, forecasts                                                           |
+| Tests       | Vitest 4                                                                          | Unit + component + integration                                                                       |
+| Delivery    | Docker Compose (dev/prod) + k8s manifests + GitHub Actions                        | Local → prod-like → optional k3s                                                                     |
+| Jobs/Queue  | Redis 7 + BullMQ — **planned** (05a)                                              | Background jobs (sync, budget-check, alert delivery), retry/backoff, delayed jobs, distributed lock; Redis also rate-limit store, optional aggregate cache + JWT `jti` denylist |
+| Analytics   | GraphQL (`@nestjs/graphql` code-first + DataLoader) — **planned** (14a)           | Read-only BFF for dashboard / Mini App analytics; REST stays for auth, webhooks, Mini App auth, writes |
+| Cloud (AWS) | S3, SSM Parameter Store / Secrets Manager, IAM via GitHub OIDC, ECR — **planned** (18–19) | Nightly `pg_dump` backups + CSV export/import, prod secrets, keyless deploy, images          |
+| IaC         | Terraform + LocalStack — **planned** (19)                                         | All AWS infra as code; S3/SSM/IAM emulated locally and in CI                                         |
+
+**Planned** rows are owner-approved additions recorded 2026-12-21; they are **not implemented yet** and nothing in the current code depends on them. See Flows (Job queue, GraphQL read-BFF, AWS secrets/backups), Delivery Tiers, and "Considered and rejected".
 
 ---
 
@@ -31,15 +37,18 @@ cost-guard-ai/
 │           main.ts, app.module.ts,
 │           db/ (schema.ts, client.ts, migrations/),
 │           modules/ (auth, users, connections, usage, subscriptions,
-│                     budgets, alerts, telegram, forecasting),
+│                     budgets, alerts, telegram, forecasting,
+│                     jobs/ [planned 05a], graphql/ [planned 14a]),
 │           common/ (guards, interceptors, filter, types) }
 ├── libs/shared/                               # zod DTOs, enums, money.ts, forecast.ts
 ├── infra/
 │   ├── docker/                                # Dockerfile.web, Dockerfile.api, compose.yml,
 │   │                                          #   compose.prod.yml, caddy/Caddyfile
-│   └── k8s/                                   # deployment/, service/, ingress/, configmap.yaml,
-│                                              #   secret.yaml (SealedSecret-style), kustomization.yaml
+│   ├── k8s/                                   # deployment/, service/, ingress/, configmap.yaml,
+│   │                                          #   secret.yaml (SealedSecret-style), kustomization.yaml
+│   └── terraform/ [planned 19]                # AWS IaC: S3, SSM/Secrets Manager, IAM/OIDC, ECR; LocalStack
 ├── .github/workflows/ci.yml                   # lint → typecheck → test → image build → kubeconform
+│                                              #   (+ planned: terraform/tflint/checkov + LocalStack)
 └── docs/superpowers/plans/                    # dated feature plans
 ```
 
@@ -140,6 +149,8 @@ Indexes: `(user_id, occurred_at desc)`, `(connection_id, occurred_at)`.
 | created_at    | timestamptz       |                                                                     |
 
 `period_key` is computed from the budget `period` + the user's `timezone` (monthly `YYYY-MM`, weekly ISO `YYYY-Www`) and stored on insert. Unique index `alert_events_budget_threshold_period_idx` on `(budget_id, threshold_pct, period_key)` — one alert per threshold per budget period; re-runs / restarts never duplicate (the previous full-`delivered_at` index could not dedupe a period). Migration: `drizzle/0001_premium_pyro.sql`.
+
+**Jobs state lives in Redis (BullMQ, planned 05a) — not in Postgres.** Queue state (waiting/active/delayed/completed/failed, repeat schedules, retry counts, locks) is Redis-only. **No database schema change is planned** for the queue; job side effects keep persisting through the existing idempotent Postgres writes (`usage_transactions.dedupe_hash`, `alert_events_budget_threshold_period_idx`).
 ---
 
 ## Money & Forecast Rules
@@ -169,6 +180,8 @@ cron(SYNC_CRON / manual "Sync now")
 
 Idempotent by `dedupe_hash` unique — re-runs, failures, and manual replays never double-count. Unknown models attributed as `model=null`, provider `openrouter`.
 
+**Planned (05a):** `cron(SYNC_CRON / manual "Sync now")` becomes a BullMQ repeatable job / enqueue (cron producer → queue → worker with distributed lock + retry/backoff); the delta/idempotency logic above is unchanged — see "Job queue".
+
 ### Telegram alert pipeline
 
 ```
@@ -177,6 +190,66 @@ budget check (cron / post-sync)
   → for each threshold ≤ pct: insert alert_events (skip if exists for period+threshold)
   → grammY: sendMessage(chat_id, message + mini-app deep link)
 ```
+
+**Planned (05a / 12):** both the OpenRouter sync and the budget-check/alert pipeline move behind BullMQ queues — see "Job queue" below. The idempotency guarantees (`dedupe_hash`, `alert_events` unique index) stay the source of truth; the queue adds retry/backoff and a distributed lock, not new Postgres state.
+
+### Job queue (Redis + BullMQ) — PLANNED (05a, hardened in 12)
+
+> Not implemented yet; recorded as an owner decision 2026-12-21.
+
+```
+cron producer (repeatable BullMQ job, USAGE_SYNC_CRON / BUDGET_CHECK_CRON)
+  → enqueue job on queue('usage-sync' | 'budget-check' | 'alert-delivery')
+  → worker (same API process, or dedicated worker in 16/17)
+       ├─ acquire distributed lock (per connection / per budget period) — skip if held
+       ├─ execute idempotent work (dedupe_hash / alert_events unique index)
+       ├─ on failure: BullMQ retry with exponential backoff (delayed job)
+       └─ alert-delivery: grammY sendMessage retried on Telegram/network failure
+  → delayed jobs (e.g. re-check after sync, deferred retries)
+```
+
+- **Why:** sync / budget-check / alert delivery must survive restarts, retry transient failures (Telegram/OpenRouter rate limits, network), and — with multiple API replicas — never double-run (distributed lock + idempotent writes).
+- **Redis reuse (same instance):** shared `@nestjs/throttler` rate-limit store (replaces in-memory store), optional aggregate cache, optional JWT `jti` denylist (revocation) — each added only as its own thin slice if/when needed.
+- **Data:** all queue state in Redis; no Postgres schema change.
+- **Not planned:** RabbitMQ / Kafka — see "Considered and rejected".
+
+### GraphQL read-BFF — PLANNED (14a)
+
+> Not implemented yet; recorded as an owner decision 2026-12-21.
+
+```
+POST/GET /api/v1/graphql (gated by GRAPHQL_ENABLED, default off)
+  → JwtAuthGuard + request context (cookie or Bearer, same as REST)
+  → query depth + complexity limits
+  → resolvers (queries only — NO mutations)
+       → service/repository reuse (same Drizzle queries as REST)
+       → DataLoader batches nested lists (usage by day/model/provider, budgets, alerts)
+  → typed code-first schema (@nestjs/graphql)
+```
+
+- **Scope:** strictly a **read BFF** for dashboard / Mini App analytics; replaced only reads that benefit from one round-trip (overview + forecast + top models + budget status). **Writes, auth, webhooks and Mini App auth stay REST.**
+- **N+1:** every nested list resolver uses a per-request DataLoader batch; enforced by tests.
+- **Limits:** max query depth + max complexity (reject over-budget queries with a GraphQL error), persisted-query/disabling introspection in prod optional.
+- **Introduced in 14a** (after 07/14 the queries are real); until then GraphQL is disabled and REST is the only surface.
+
+### AWS secrets & backups flow — PLANNED (18–19)
+
+> Not implemented yet; recorded as an owner decision 2026-12-21.
+
+```
+GitHub Actions ──OIDC (AWS_ROLE_ARN, no static keys)──> AWS IAM deploy role
+  → build image → push to ECR → deploy compute (EC2/ECS)
+
+App runtime on AWS (EC2 instance profile / ECS task role / IRSA on k8s)
+  → read secrets at boot: SSM Parameter Store (or Secrets Manager) under SECRETS_PREFIX
+       (JWT_SECRET, ENCRYPTION_KEY, TELEGRAM_BOT_TOKEN) — no secrets in .env in prod
+  → nightly pg_dump → S3 bucket (BACKUP_BUCKET / S3_BUCKET)
+  → CSV export / import → S3 (signed upload/download or API proxy)
+```
+
+- **Least privilege:** the compute role may only `ssm:GetParametersByPath` on the app prefix (+ Secrets Manager get on the app secret) and `s3:PutObject`/`GetObject` on the bucket prefixes; the CI deploy role may only push ECR images and trigger deploy.
+- **Local/CI:** LocalStack emulates S3 / SSM / IAM for tests and `terraform` plans; production uses real AWS.
+- **Default target stays cheap** (EC2/ECS compose or k3s on VPS). EKS is optional/portfolio only — too expensive as a default; IRSA is demonstrated via k3d + Terraform/LocalStack.
 
 ### Telegram Mini App auth
 
@@ -213,6 +286,9 @@ Mini App: initTelegramWebApp() → init({ credentials })
 | alerts        | `/alerts` list, ack                                                        |
 | telegram      | `/telegram/auth`, WS + bot webhook `/telegram/bot`                         |
 | forecast      | `/forecast/overview`                                                       |
+| graphql (**planned 14a**) | `/api/v1/graphql` — read-only BFF (queries only, no mutations; gated by `GRAPHQL_ENABLED`) |
+
+GraphQL (planned) is served alongside REST at `/api/v1/graphql`; **writes, auth, webhooks and Mini App auth remain REST-only.**
 
 Swagger/OpenAPI at `/docs`. **Policy (2026-12-21):** public in dev/test; in production `/docs` (plus `/docs-json`, `/docs-yaml`) is **disabled** unless both `SWAGGER_USER` and `SWAGGER_PASSWORD` are configured, in which case it requires HTTP Basic auth (timing-safe credential check).
 
@@ -224,6 +300,13 @@ Swagger/OpenAPI at `/docs`. **Policy (2026-12-21):** public in dev/test; in prod
 - **Required:** `DATABASE_URL`, `JWT_SECRET` (≥ 32 chars, `change-me…` placeholder rejected), `JWT_EXPIRES_IN` (default `7d`), `PUBLIC_WEB_URL`, `TELEGRAM_BOT_TOKEN` (non-empty; startup fails fast otherwise).
 - **Auth/security:** `REGISTRATION_ENABLED` (default true dev/test, false production), `SWAGGER_USER`, `SWAGGER_PASSWORD`, `RATE_LIMIT_TTL_MS` (60000), `RATE_LIMIT_GLOBAL_MAX` (120), `RATE_LIMIT_LOGIN_MAX` (5), `RATE_LIMIT_REGISTER_MAX` (10), `RATE_LIMIT_TELEGRAM_AUTH_MAX` (10).
 - **Optional (Phase 2 / bot):** `OPENROUTER_BASE_URL`, `OPENROUTER_API_KEY`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET`, `PUBLIC_API_URL`, `USAGE_SYNC_CRON`, `BUDGET_CHECK_CRON`.
+- **Planned (not yet read by code — added with 05a / 14a / 18–19):**
+  - `REDIS_URL` — BullMQ queues + shared rate-limit store (optional aggregate cache, JWT `jti` denylist).
+  - `GRAPHQL_ENABLED` — read-only GraphQL BFF toggle (default false until 14a lands).
+  - `AWS_REGION`, `AWS_ROLE_ARN` — GitHub Actions OIDC federation role for deploy/ECR push (CI only, not app runtime); no static AWS keys.
+  - `BACKUP_BUCKET` / `S3_BUCKET` — nightly `pg_dump` backups and CSV export/import.
+  - `SECRETS_PREFIX` — SSM Parameter Store path prefix for prod secrets.
+- **Prod secrets (planned):** in AWS production, `JWT_SECRET`, `ENCRYPTION_KEY` and `TELEGRAM_BOT_TOKEN` are loaded at boot from SSM Parameter Store / Secrets Manager through the compute role (instance profile / task role / IRSA) — **no secrets in `.env` in prod**. Local dev keeps `.env` + `.env.example` as the contract.
 
 Startup runs a zod schema over the environment (`ConfigModule.forRoot({ validate: validateEnv })`) and throws a single error listing every missing/invalid variable.
 
@@ -234,19 +317,34 @@ Startup runs a zod schema over the environment (`ConfigModule.forRoot({ validate
 ### Tier 0 — daily dev (local)
 
 `infra/docker/compose.yml` runs only **Postgres 17** (+ pgAdmin optional). Web/API run natively (`pnpm dev`) for hot reload. Telegram webhook testing via `cloudflared tunnel` (documented in `library-docs.md`).
+**Planned:** add Redis 7 to the dev compose (05a) and **LocalStack** (S3/SSM/IAM emulation) for AWS-dependent local work (19).
 
 ### Tier 1 — prod-like testing (local, before deploy)
 
 `infra/docker/compose.prod.yml`: builds real multi-stage images (`Dockerfile.api`, `Dockerfile.web` serving via nginx) + Postgres + **Caddy** (auto-TLS via local CA/self-signed). Validates "prod mode" on the developer machine.
+**Planned:** add Redis + dedicated worker service to `compose.prod.yml` (16).
 
 ### Tier 2 — production (personal)
 
 - **Baseline (recommended):** single cheap VPS ($5/mo, Hetzner/DO) running `docker compose up -d` under Caddy (managed TLS). Deploy = GH Actions workflow `ssh → git pull → compose up -d → health check`. Nightly `pg_dump` to a volume (+ optional S3-compatible bucket).
-- **Portfolio tier (optional):** same VPS with **k3s** (single-node) or local **k3d** to actually run `/infra/k8s`. Manifests are always validated in CI via **kubeconform** regardless.
+- **AWS option (planned 18–19):** EC2 or ECS running the same compose/images — compute authenticates to AWS via **instance profile / ECS task role** (or **IRSA** on k8s); least-privilege role reads secrets from **SSM Parameter Store / Secrets Manager** (no `.env` secrets in prod) and writes nightly `pg_dump` + CSV export/import to **S3**; images live in **ECR**; deploy authenticates via **GitHub Actions OIDC** federation (`AWS_ROLE_ARN`, no static keys). All AWS infra in **Terraform**; LocalStack for local/CI emulation.
+- **Portfolio tier (optional):** same VPS with **k3s** (single-node) or local **k3d** to actually run `/infra/k8s`. Manifests are always validated in CI via **kubeconform** regardless. **EKS is optional only — too expensive as a default target**; IRSA is demonstrated via k3d + Terraform/LocalStack instead of a paid cluster.
 
 ### CI (`.github/workflows/ci.yml`)
 
 `pnpm install → lint → typecheck → test → (on main) docker build both images → hadolint → kubeconform (k8s manifests)`. Optionally a `deploy.yml` for VPS compose or k3s via kubeconfig secret.
+**Planned (18–19):** GitHub OIDC → AWS role, ECR push + deploy on main; Terraform `fmt`/`validate` + **tflint** + **checkov** in CI; **LocalStack** service for S3/SSM/IAM tests. Every add-on lands as its own commit with a stated problem + "why not simpler" (product phases first, infra add-ons after).
+
+---
+
+## Considered and rejected
+
+| Tech | Decision | Reason |
+| ---- | -------- | ------ |
+| **RabbitMQ** | **Rejected** for this product | Single-user personal tool (hourly cron, hundreds of rows/day); retry/delayed jobs/distributed lock are already covered by BullMQ. No multi-consumer or routing-exchange need. |
+| **Kafka** | **Rejected** for this product | No event-stream, replay, or multi-consumer requirement; adopting it would force an event-sourcing detour for a ledger that is fine as Postgres rows. |
+
+**Consider later only if a scale/replay need is proven** (e.g. multi-tenant fan-out, event replay, many independent consumers). Until then do not propose RabbitMQ/Kafka as an improvement; the queue is Redis + BullMQ (planned 05a).
 
 ---
 
@@ -261,4 +359,5 @@ Startup runs a zod schema over the environment (`ConfigModule.forRoot({ validate
 - **HTTP hardening:** `helmet()` default security headers on all API responses (CSP etc. sent by the API origin, not the separate Angular app origin); `OriginGuard` CSRF check for state-changing requests (see Web auth); `/docs` disabled in production unless `SWAGGER_USER` + `SWAGGER_PASSWORD` are set (then HTTP Basic auth).
 - **Lifecycle & readiness:** `app.enableShutdownHooks()` + `DbShutdownService` closes the postgres.js pool on shutdown (graceful restarts; future cron jobs can hook `onApplicationShutdown`); `GET /api/v1/health` runs `SELECT 1` and returns 503 when the database is unavailable.
 - **Deferred (unchanged):** Redis/caching, JWT revocation/denylist, CSRF double-submit token (origin check + SameSite=Lax + CORS cover current web flow), pino/observability stack, Docker/k8s/deploy work.
-- K8s secrets are placeholders; use Sealed Secrets / external secrets manager before any real deployment.
+  - **Planned (2026-12-21 decision):** Redis + BullMQ (05a) also provides the shared rate-limit store; optional aggregate cache and optional JWT `jti` denylist ride on the same Redis instance (own thin slices, not yet implemented). pino/observability stays deferred; backups are covered by the planned S3 `pg_dump` (19).
+- K8s secrets are placeholders; use Sealed Secrets / external secrets manager before any real deployment. **Planned (19):** in AWS prod, secrets come from SSM Parameter Store / Secrets Manager via compute role (no `.env` secrets).

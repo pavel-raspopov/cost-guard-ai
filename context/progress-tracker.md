@@ -20,8 +20,13 @@ Update this file after every completed feature. Any agent reading this should im
 | 4 | **Bundle budget**: prod initial bundle ~628kB vs 500kB warning — raise budget or code-split. | Phase 15 (Hardening) | Sessions 7–8 builds |
 | 5 | **Enable `strictTemplates`** — ✅ done 2026-08-31 (`angularCompilerOptions.strict` in apps/web); keep it ON (rule in AGENTS.md). | done | Session 8 |
 | 6 | **Weekly review ritual**: run the task-observer weekly review over `skill-observations/log.md` (13 open observations: redaction layer, stale dist, contract shapes, env gotchas, QA harness patterns) and apply approved improvements to skills/rules. Recurring — every ~7 working days or at phase boundaries. | recurring | task-observer skill |
+| 7 | **Async jobs — Redis + BullMQ** (05a, **planned — not implemented**): `USAGE_SYNC_CRON` / `BUDGET_CHECK_CRON` as repeatable BullMQ jobs (cron producer → queue → worker) with retry/backoff, delayed jobs, distributed lock (no double-run across replicas); Redis also shared rate-limit store (+ optional aggregate cache, optional JWT `jti` denylist). Separate commit with problem + why-not-simpler. | Phase 2 (05a) → hardened Phase 4 (12) | Tech plan decision 2026-12-21 |
+| 8 | **GraphQL read-BFF** (14a, **planned — not implemented**): queries only at `/api/v1/graphql` gated by `GRAPHQL_ENABLED`, `@nestjs/graphql` code-first, DataLoader for nested lists, query depth/complexity limits, auth via existing JwtAuthGuard/context. Writes, auth, webhooks, Mini App auth stay REST. Separate commit with problem + why-not-simpler. | Phase 5 (14a — after 07/14 real queries) | Tech plan decision 2026-12-21 |
+| 9 | **AWS delivery** (18–19, **planned — not implemented**): AWS subset via Terraform — S3 (nightly `pg_dump` backups + CSV export/import), SSM Parameter Store / Secrets Manager (JWT secret, `ENCRYPTION_KEY`, Telegram token — no secrets in `.env` in prod), least-privilege IAM (GitHub OIDC deploy role, EC2 instance profile / ECS task role / IRSA), ECR; LocalStack for local/CI; tflint/checkov in CI; Redis + worker in compose (16) and optional k8s (17). EKS optional/too expensive — default stays cheap EC2/ECS compose or k3s VPS. Separate commit with problem + why-not-simpler. | Phase 6 (16–19) | Tech plan decision 2026-12-21 |
 
 Standing rules already permanent (not deferred): contract tests vs shared zod schemas, live browser verification ladder, `HttpErrorResponse`-shaped error mocks, `strictTemplates` stays on — see `.clinerules` §4 and `AGENTS.md`.
+
+**Rejected (do not re-propose as an improvement):** **RabbitMQ** and **Kafka** — single-user personal tool (hourly cron, hundreds of rows/day), no event-stream/replay/multi-consumer need, BullMQ already covers queue/retry/delayed/distributed lock; Kafka would force an event-sourcing detour. "Consider later only if scale/replay need is proven" — see `context/architecture.md` → "Considered and rejected".
 
 ---
 
@@ -42,6 +47,7 @@ Standing rules already permanent (not deferred): contract tests vs shared zod sc
 ### Phase 2 — Ledger (real data)
 
 - [ ] 05 Connections
+- [ ] 05a Async jobs (Redis + BullMQ) — planned (owner decision 2026-12-21; not implemented)
 - [ ] 06 Usage aggregation API
 - [ ] 07 Dashboard on real data
 
@@ -60,6 +66,7 @@ Standing rules already permanent (not deferred): contract tests vs shared zod sc
 ### Phase 5 — Forecasting + Polish
 
 - [ ] 14 Forecast API + card
+- [ ] 14a GraphQL read-BFF (dashboard / Mini App analytics) — planned (owner decision 2026-12-21; not implemented)
 - [ ] 15 Hardening
 
 ### Phase 6 — Delivery
@@ -67,11 +74,13 @@ Standing rules already permanent (not deferred): contract tests vs shared zod sc
 - [ ] 16 Containers
 - [ ] 17 Kubernetes manifests
 - [ ] 18 CI/CD + repo finalize
+- [ ] 19 AWS IaC (Terraform + LocalStack) — planned (owner decision 2026-12-21; not implemented)
 
 ---
 
 ## Notes
 
+- 2026-12-21 **Tech plan decision recorded (docs-only — nothing implemented).** Owner-approved additions slotted into existing phases without renumbering: **05a Redis + BullMQ async jobs** (sync/budget-check/alert delivery, retry/backoff, delayed jobs, distributed lock; Redis also rate-limit store + optional aggregate cache / JWT `jti` denylist), **12** alert pipeline hardened as BullMQ jobs (Telegram retry), **14a GraphQL read-BFF** (read-only `/api/v1/graphql`, DataLoader, depth/complexity limits; REST stays for auth/webhooks/writes), **16/17** Redis + worker in compose/k8s, **18** GitHub OIDC → AWS + ECR push/deploy, **19 AWS IaC (Terraform + LocalStack)** — S3 `pg_dump` backups + CSV, SSM/Secrets Manager secrets (no `.env` secrets in prod), least-privilege IAM (instance profile / task role / IRSA), tflint/checkov in CI. EKS optional only (too expensive as default). **RabbitMQ and Kafka rejected** (single-user scale; no event-stream/replay need). Each new tech = separate commit with problem + why-not-simpler; product phases first. Docs: `project-brief.md`, `architecture.md`, `build-plan.md`, `code-standards.md`, `AGENTS.md`, `README.md`.
 - 2026-12-21 **Pre-Phase-2 security & production baseline done** (one hardening commit; Phase 2 features untouched). Session cookie `secure: true` in production via shared `sessionCookieOptions`/`sessionCookieClearOptions` (auth + telegram controllers); web login/register response is cookie-only `{ user }` (`userResponseSchema`), `/telegram/auth` keeps `{ user, token }` (`telegramAuthResponseSchema`); registration gate `REGISTRATION_ENABLED` (404 when off, default false in prod); `@nestjs/throttler` global 120/60s + login 5 / register 10 / telegram-auth 10 (env `RATE_LIMIT_*`), Express `trust proxy` from `TRUST_PROXY` (default 1 prod / false dev); zod env validation at bootstrap (`config/env.ts`, JWT_SECRET ≥32 + non-`change-me`, TELEGRAM_BOT_TOKEN required — runtime 500 workaround removed); `/docs` public dev/test, disabled in prod unless `SWAGGER_USER`+`SWAGGER_PASSWORD` (HTTP Basic auth); `helmet()` defaults + global `OriginGuard` (allow `PUBLIC_WEB_URL`/same-origin, Bearer-only when Origin/Referer missing); `app.enableShutdownHooks()` + `DbShutdownService` closes postgres pool; `/health` checks `SELECT 1` → 503 when DB down; `alert_events.period_key` + unique index `(budget_id, threshold_pct, period_key)` migration `0001_premium_pyro.sql`. Docs updated: `.env.example`, `context/architecture.md`. Deferred items unchanged (no Redis, JWT denylist, pino, Docker/k8s in this block).
 - 2026-08-28 **Phase 0 complete.** Workspace green end-to-end: `pnpm build` (3/3), `pnpm test` (23 tests), `pnpm typecheck`, `pnpm lint` (0 errors). Docker Postgres 17 up on host port **5433** (5432 was already allocated on this machine). Migration `0000_tough_zuras.sql` applied; seed inserted demo user → 120 usage rows, 3 subscriptions, 1 budget. API smoke: `GET /api/v1/health` ok, `/docs` 200.
 - Toolchain gotchas captured in `memory.md`: pnpm 11 `allowBuilds` (renamed from `onlyBuiltDependencies`) for native postinstall scripts; `@telegram-apps/server` → `@telegram-apps/init-data-node`; `@nestjs/swagger` must be `^12` (matches Nest 12); Git-Bash wraps `node` in `winpty` (background servers need `command node …`); money sub-cent formatting = 6 dp.

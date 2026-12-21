@@ -45,6 +45,11 @@ Mirrors `context/project-brief.md`. Update `progress-tracker.md` after each item
 **UI:** settings card (add key, label, sync now, status).
 **Logic:** encrypt store; first sync via `GET /api/v1/key` (usage snapshot); schedules `USAGE_SYNC_CRON`.
 
+### 05a Async jobs (Redis + BullMQ) — PLANNED (owner decision 2026-12-21, not implemented)
+
+**Visible before logic:** the "Sync now" button + sync status are already visible from 05; job proof is tests + a manual "Sync now" / log trace.
+**Logic:** add **Redis 7 + BullMQ**; `USAGE_SYNC_CRON` (and `BUDGET_CHECK_CRON`) become repeatable BullMQ jobs — `cron producer → queue → worker` with retry/backoff, delayed jobs and a distributed lock so multiple API replicas do not double-run jobs; introduced in **05a** and hardened in **12** (budget-check/alert jobs). Sync stays idempotent via `dedupe_hash`; queue state lives in Redis (no Postgres schema change). Redis also becomes the shared `@nestjs/throttler` rate-limit store. Separate commit with problem + "why not simpler" + README note; package changes land with that item, not in this docs-only plan.
+
 ### 06 Usage aggregation API
 
 **Logic:** `/usage` list + aggregates (day/model/provider), manual create, idempotent sync path, CSV export. Tests for dedupe (re-run safe).
@@ -80,6 +85,7 @@ Mirrors `context/project-brief.md`. Update `progress-tracker.md` after each item
 ### 12 Bot + alert pipeline
 
 **Logic (tests first):** budget check job → `alert_events` dedupe → grammY push; `/start`, `/budgets`; webhook + cloudflared dev flow.
+**Planned hardening (BullMQ, 05a queue):** budget-check and alert-delivery run as BullMQ jobs with retry/backoff + distributed lock; Telegram `sendMessage` is retried on failure (transient network/rate-limit errors) without duplicating alerts — `alert_events` unique index remains the dedupe source of truth.
 
 ### 13 Mini App live
 
@@ -93,6 +99,10 @@ Mirrors `context/project-brief.md`. Update `progress-tracker.md` after each item
 
 **Logic:** `libs/shared/forecast.ts` linear regression; `/forecast/overview` wired to dashboard card + Mini App hero ("on pace to exceed on the 22nd").
 
+### 14a GraphQL read-BFF for dashboard / Mini App analytics — PLANNED (owner decision 2026-12-21, not implemented)
+
+**Logic (after 07/14 the queries are real):** `@nestjs/graphql` code-first `/api/v1/graphql`, gated by `GRAPHQL_ENABLED`; **queries only, no mutations**; auth via the existing `JwtAuthGuard` + request context (cookie or Bearer); DataLoader for every nested list resolver (no N+1); query depth + complexity limits; reuses existing services/Drizzle queries; schema tests + contract tests. Writes, auth, webhooks and Mini App auth stay REST. Separate commit with problem + "why not simpler".
+
 ### 15 Hardening
 
 **Logic/UI:** error states, loading skeletons, a11y pass, CSV export, README, `.env.example` final, seed demo script.
@@ -104,14 +114,21 @@ Mirrors `context/project-brief.md`. Update `progress-tracker.md` after each item
 ### 16 Containers
 
 **Logic:** multi-stage `Dockerfile.web` (nginx) + `Dockerfile.api`; `compose.prod.yml` with Caddy; hadolint clean.
+**Planned (2026-12-21):** add **Redis** (and a worker running the same API image in worker mode) to dev + prod compose.
 
 ### 17 Kubernetes manifests
 
 **Logic:** `/infra/k8s` deployment/service/ingress/configmap/secret + kustomize; validated by kubeconform in CI; optional k3d/k3s deploy doc.
+**Planned (optional):** Redis + worker deployment manifests; **IRSA** shown via k3d + Terraform/LocalStack (EKS stays optional/too expensive for the default target).
 
 ### 18 CI/CD + repo finalize
 
 **Logic:** CI covers lint→typecheck→test→image build→kubeconform; optional deploy workflow (VPS compose or k3s). Public README, LICENSE, screenshot assets.
+**Planned (AWS, 2026-12-21):** **GitHub Actions → AWS via OIDC federation** (`AWS_ROLE_ARN`, no static keys), **ECR** push + deploy on main (EC2/ECS compose or k3s VPS; EKS optional only).
+
+### 19 AWS IaC (Terraform + LocalStack) — PLANNED (owner decision 2026-12-21, not implemented)
+
+**Logic:** Terraform under `infra/terraform/` for the AWS subset — **S3** (nightly `pg_dump` backups + CSV export/import), **SSM Parameter Store / Secrets Manager** (JWT secret, `ENCRYPTION_KEY`, Telegram token — no secrets in `.env` in prod), **IAM roles** least-privilege (GitHub OIDC deploy role; compute instance profile / ECS task role / IRSA), **ECR** repo; **LocalStack** for local/CI emulation of S3/SSM/IAM; CI runs `terraform fmt`/`validate` + **tflint** + **checkov** and LocalStack-backed tests. Cross-reference: `pg_dump` backups live here; pino/observability stays deferred (see architecture Security Notes). Separate commit with problem + "why not simpler".
 
 ---
 
@@ -123,6 +140,7 @@ Mirrors `context/project-brief.md`. Update `progress-tracker.md` after each item
 - [x] 03 Web shell
 - [x] 04 Telegram Mini App shell
 - [ ] 05 Connections
+- [ ] 05a Async jobs (Redis + BullMQ) — planned
 - [ ] 06 Usage aggregation API
 - [ ] 07 Dashboard on real data
 - [ ] 08 Subscriptions API
@@ -132,7 +150,9 @@ Mirrors `context/project-brief.md`. Update `progress-tracker.md` after each item
 - [ ] 12 Bot + alert pipeline
 - [ ] 13 Mini App live
 - [ ] 14 Forecast API + card
+- [ ] 14a GraphQL read-BFF (dashboard / Mini App analytics) — planned
 - [ ] 15 Hardening
 - [ ] 16 Containers
 - [ ] 17 Kubernetes manifests
 - [ ] 18 CI/CD + repo finalize
+- [ ] 19 AWS IaC (Terraform + LocalStack) — planned

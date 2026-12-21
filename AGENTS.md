@@ -50,7 +50,9 @@ Read in this exact order before any implementation:
 - **User-visible features are "done" only after live browser verification** (puppeteer: real clicks, unhappy path, console sweep) and contract tests asserting API responses against the shared zod schemas — see the verification-before-completion skill's "verification ladder".
 - If the same problem persists after one corrective prompt — stop immediately and run `/recover`.
 - Angular: zoneless + signals + new control flow only. NestJS: ESM + modular (DTO→service→repository). Drizzle: schema in `apps/api/src/db/schema.ts`, migrations via drizzle-kit.
-- Never commit `.env`, real API keys, or secrets.
+- Never commit `.env`, real API keys, or secrets. **Planned AWS delivery:** prod secrets (`JWT_SECRET`, `ENCRYPTION_KEY`, `TELEGRAM_BOT_TOKEN`) load from SSM Parameter Store / Secrets Manager via the compute role — no secrets in `.env` in prod; GitHub Actions → AWS uses OIDC federation (no static keys).
+- **Background jobs & GraphQL (planned 05a / 14a, decision 2026-12-21):** production scheduled work runs as idempotent **BullMQ** jobs on Redis (retry/backoff + distributed lock; state in Redis, not Postgres) — never in-process cron. **GraphQL** (`/api/v1/graphql`) is a **read-only BFF** with DataLoader + depth/complexity limits; auth, webhooks and all writes stay REST.
+- **RabbitMQ and Kafka are rejected for this product** — never propose/install them without a proven scale/replay need. **Every new technology lands as its own feature commit** stating the problem and "why not simpler"; product phases come first, infra add-ons after.
 
 ## Available Skills
 
@@ -98,14 +100,18 @@ A personal AI-token & SaaS-subscription budget tracker: a live Angular dashboard
 
 ## Stack (locked)
 
-| Layer    | Tool                                                   | Purpose                          |
-| -------- | ------------------------------------------------------ | -------------------------------- |
-| Monorepo | pnpm + Turborepo                                       | Workspaces + pipelines           |
-| Web      | Angular 22 (zoneless, signals) + Tailwind v4           | Dashboard + Mini App             |
-| API      | NestJS 12 (ESM) + zod                                  | REST + WS + bot webhook          |
-| DB       | PostgreSQL 17 + Drizzle ORM                            | Schema + migrations              |
-| Telegram | @telegram-apps/sdk 3.x + grammY                        | Mini App + Bot                   |
-| Delivery | Docker (compose dev/prod) + k8s manifests + GH Actions | Local → prod-like → optional k3s |
+| Layer    | Tool                                                   | Purpose                                            |
+| -------- | ------------------------------------------------------ | -------------------------------------------------- |
+| Monorepo | pnpm + Turborepo                                       | Workspaces + pipelines                             |
+| Web      | Angular 22 (zoneless, signals) + Tailwind v4           | Dashboard + Mini App                               |
+| API      | NestJS 12 (ESM) + zod                                  | REST + WS + bot webhook (+ GraphQL read BFF — planned) |
+| DB       | PostgreSQL 17 + Drizzle ORM                            | Schema + migrations                                |
+| Telegram | @telegram-apps/sdk 3.x + grammY                        | Mini App + Bot                                     |
+| Jobs     | Redis + BullMQ (planned 05a)                           | job queue / retry / delayed / distributed lock     |
+| Delivery | Docker (compose dev/prod) + k8s manifests + GH Actions | Local → prod-like → optional k3s                   |
+| Cloud    | AWS subset + Terraform + LocalStack (planned 18–19)    | S3 backups/CSV, SSM secrets, OIDC IAM, ECR images  |
+
+_(planned)_ = owner-approved tech additions recorded 2026-12-21, not implemented yet — see `context/architecture.md` and `context/build-plan.md` (05a, 14a, 19).
 
 ## Critical Rules
 

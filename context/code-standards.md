@@ -31,9 +31,10 @@ Binding TS/architecture conventions for this monorepo. Violations are review blo
 - Swagger: `@ApiTags`/`@ApiOperation` on every controller operation; global prefix `api/v1`.
 - Guards: `JwtAuthGuard` global; `TelegramInitDataGuard` on `/telegram/*`; ownership checks in services (userId from request, never from body).
 - Business logic in services; repositories via Drizzle queries (no raw SQL outside `drizzle/` migrations); transactions for multi-write ops (budget check + alert insert).
-- Cron via `@nestjs/schedule` for `USAGE_SYNC_CRON` + `BUDGET_CHECK_CRON`; jobs use idempotent upserts.
+- **Scheduled/background work (planned 05a, 2026-12-21 decision):** production jobs (`USAGE_SYNC_CRON`, `BUDGET_CHECK_CRON`, budget-check, alert delivery) must be **idempotent BullMQ jobs** on Redis — repeatable/delayed jobs, retry with backoff, and a **distributed lock** per job scope so replicas never double-run. No in-process `@nestjs/schedule` cron for production jobs (dev/test single-process fallback only if explicitly documented). Job side effects stay idempotent via `dedupe_hash` / `alert_events` unique index; queue state lives in Redis, not Postgres; Telegram sends retry on transient failure without duplicating alerts.
 - Config: typed `ConfigModule.forRoot({ validate: envSchema })` (zod) — startup fails fast on missing vars.
 - ESM: `"type": "module"`; imports use `.js` extensions for relative paths; no `require()`.
+- **GraphQL (planned 14a):** strictly a **read-only BFF** at `/api/v1/graphql` for dashboard / Mini App analytics — **queries only, no mutations**. Auth via the existing `JwtAuthGuard` + request context (cookie or Bearer). Every nested list resolver must use a per-request **DataLoader** (no N+1); enforce **query depth + complexity limits**; gate with `GRAPHQL_ENABLED`. Writes, auth, webhooks and Mini App auth stay REST. Separate commit with problem + why-not-simpler.
 
 ## Drizzle & DB
 
@@ -50,9 +51,12 @@ Binding TS/architecture conventions for this monorepo. Violations are review blo
 - `libs/shared` is **framework-free** (no Angular/Nest imports) — pure TS + zod only.
 - Workspace consumers resolve built `dist` — after changing `libs/shared` exports, rebuild it before consumer tests (root turbo orders build → test).
 - Never commit `.env`, generated keys, or real API keys. `.env.example` is the contract.
+- **AWS prod secrets (planned 18–19):** `JWT_SECRET`, `ENCRYPTION_KEY`, `TELEGRAM_BOT_TOKEN` come from **SSM Parameter Store / Secrets Manager** via the compute role (instance profile / ECS task role / IRSA) — never from committed env files or a plain `.env` in production. CI/deploy authenticates via **GitHub OIDC → AWS role** (`AWS_ROLE_ARN`), no static AWS keys; roles are least-privilege (SSM prefix, S3 backup/CSV prefix, ECR push).
 
 ## Process rules
 
 - Update `context/progress-tracker.md` + `ui-registry.md` after every feature.
 - `/remember save` before git commits (writes `memory.md` — local-only, gitignored, never committed).
 - Feature branches from `main`; PR must pass CI (lint/typecheck/test/build).
+- **Every new technology is a separate feature commit** with the stated problem and a **"why not simpler"** justification in the commit message / README; product phases come first, infra add-ons after.
+- **Rejected for this product:** RabbitMQ and Kafka — do not introduce them (no event-stream/replay/multi-consumer need for a single-user tool; BullMQ covers queue/retry/delayed/lock) unless a scale/replay need is proven.

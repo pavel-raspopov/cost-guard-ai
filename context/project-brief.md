@@ -23,7 +23,14 @@ Focused scope — every feature earns its place:
 - **Telegram:** `@telegram-apps/sdk` 3.x (Mini App) + grammY (Bot)
 - **Tooling:** pnpm + Turborepo monorepo · Vitest 4 · Docker Compose (dev + prod) · k8s manifests validated by kubeconform · GitHub Actions
 
-## What good looks like
+## Planned extensions (not implemented yet — owner decision 2026-12-21)
+
+Additive only; the scope above is unchanged and every item below lands as its own feature commit after the product phases.
+
+- **Async jobs — Redis + BullMQ:** sync, budget-check and alert delivery run as background jobs with retry/backoff, delayed jobs and a distributed lock so multiple API replicas never double-run; Redis is also the rate-limit store (+ optional aggregate cache, optional JWT `jti` denylist).
+- **GraphQL read-BFF:** strictly read-only analytics for the dashboard / Mini App (code-first schema, DataLoader, depth/complexity limits); REST stays for auth, webhooks, Mini App auth and all writes.
+- **AWS delivery subset (Terraform + LocalStack):** GitHub Actions → AWS via OIDC (no static keys), least-privilege compute role reading secrets from SSM Parameter Store / Secrets Manager (no secrets in `.env` in prod), S3 for nightly `pg_dump` backups + CSV export/import, ECR for images; EKS is optional only.
+- **Not planned:** RabbitMQ and Kafka are explicitly rejected for this single-user product — consider later only if a scale/replay need is proven.
 
 - Link one OpenRouter key, add a couple of subscriptions, and within a day the dashboard shows real spend trends and a forecast.
 - When a budget crosses 80%, a Telegram alert arrives with one tap into the Mini App.

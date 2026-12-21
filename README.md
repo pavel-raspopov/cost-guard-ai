@@ -16,6 +16,9 @@ A personal/portfolio tool that consolidates AI spending (OpenRouter) and recurri
 | Money    | integer µUSD (micro-dollars) everywhere, via `@costguard/shared`                      |
 | Quality  | Vitest 4, oxlint, Prettier, TS strict                                                 |
 | Delivery | Docker Compose (dev + prod), k8s manifests (kubeconform-validated), GitHub Actions CI |
+| Jobs *(planned)* | Redis + BullMQ — sync/budget-check/alert delivery, retry/backoff, delayed jobs, distributed lock; Redis as rate-limit store |
+| Analytics *(planned)* | GraphQL read-only BFF (`/api/v1/graphql`, code-first + DataLoader; REST for auth/webhooks/writes) |
+| Cloud *(planned)* | AWS subset via Terraform + LocalStack: S3 backups/CSV, SSM/Secrets Manager, GitHub OIDC IAM roles, ECR |
 
 ## Layout
 
@@ -59,7 +62,8 @@ pnpm format         # prettier --write .
 
 - Personal/self-hosted tool — **no billing, no plans** (see `PRODUCT.md`).
 - OpenRouter sync uses snapshot-deltas of `GET /api/v1/key` (idempotent via `dedupe_hash`).
-- Delivery tiers: dev compose → prod-like compose (real images + Caddy) → single-VPS compose or optional k3s/k3d.
+- Delivery tiers: dev compose → prod-like compose (real images + Caddy) → single-VPS compose or optional k3s/k3d; planned AWS option (EC2/ECS compose or k3s, S3 backups, SSM secrets, OIDC deploy, Terraform) — EKS optional only.
+- Planned extensions (not yet implemented — see `context/build-plan.md`): **05a** Redis + BullMQ async jobs, **14a** GraphQL read-BFF, **18–19** AWS delivery/IaC. Each new tech = its own commit with problem + why-not-simpler. **RabbitMQ and Kafka are rejected** unless a scale/replay need is proven.
 
 ## Docs
 
