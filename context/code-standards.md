@@ -21,6 +21,8 @@ Binding TS/architecture conventions for this monorepo. Violations are review blo
 - Co-locate: `feature.component.ts/.html/.scss/.spec.ts`. Lazy routes per dashboard feature.
 - Services own data access (API client + signals); components stay dumb and accept `input()` data + emit `output()`.
 - Accessibility: labels, focus-visible, aria-live on alert/status changes; 4.5:1 contrast (tokens are set for it).
+- Component specs: export domain types next to the component — never extract signal-input types via `Parameters<CgX['input']>`; CSS `uppercase` doesn't change `textContent` (assert the class). Route-data components need a routed spec. Mock providers via a shared holder object mutated per test (never `TestBed.overrideProvider` after instantiation); construct sensitive-shaped literals (emails) at runtime in fixtures.
+- Error surfaces: show the API message first — `err.error?.message` → `Error.message` → fallback copy; specs mock the `HttpErrorResponse` shape (`{ error: { message } }`), never `new Error(...)`.
 
 ## NestJS (`apps/api`)
 
@@ -46,6 +48,7 @@ Binding TS/architecture conventions for this monorepo. Violations are review blo
 - Workspace protocol: internal deps imported as `@costguard/shared` via `workspace:*`.
 - Turborepo tasks: `build`, `test`, `lint`, `typecheck`, `dev`; root scripts delegate (`pnpm --filter`).
 - `libs/shared` is **framework-free** (no Angular/Nest imports) — pure TS + zod only.
+- Workspace consumers resolve built `dist` — after changing `libs/shared` exports, rebuild it before consumer tests (root turbo orders build → test).
 - Never commit `.env`, generated keys, or real API keys. `.env.example` is the contract.
 
 ## Process rules
