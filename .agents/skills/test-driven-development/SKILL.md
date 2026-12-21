@@ -207,6 +207,22 @@ Next failing test for next feature.
 | **Clear** | Name describes behavior | `test('test1')` |
 | **Shows intent** | Demonstrates desired API | Obscures what code should do |
 
+### Framework & Fixture Gotchas
+
+- **Don't extract signal-input types with `Parameters<>`** — a signal input
+  (`input.required<T>()`) has no usable call signature in type position.
+  Export domain types next to the component and type spec helpers with those.
+  CSS text transforms (`uppercase`) don't change `textContent` — assert the
+  class, not the rendered casing.
+- **Construct redactable fixtures at runtime** — e.g. emails via
+  `['dev','example.com'].join('@')` — so a privacy/redaction layer can never
+  corrupt the source file.
+- **Mock identity is captured by value** — mutate a shared holder object
+  (`const authMock = { login: vi.fn() }` → `useValue: authMock`) instead of
+  reassigning a captured variable; `TestBed.overrideProvider` after
+  instantiation throws. See `testing-anti-patterns.md` ("Mock identity is
+  captured by value").
+
 ## Why Order Matters
 
 **"I'll write tests after to verify it works"**

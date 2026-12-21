@@ -26,7 +26,7 @@ Load plan, review critically, execute all tasks, report when complete.
 For each task:
 1. Mark as in_progress
 2. Follow each step exactly (plan has bite-sized steps)
-3. Run verifications as specified in the plan (lint, build, tests, or manual path). If the plan froze a file but that command fails in the frozen file, apply a one-line type/compile fix only — no behavior change — and record it in session notes.
+3. Run verifications as specified in the plan (lint, build, tests, or manual path). If the plan froze a file but that command fails in the frozen file, apply a one-line type/compile fix only — no behavior change — and record it in session notes. If a workspace library changed, rebuild it before running consumer tests (consumers resolve built dist, not src); if environment mismatches (wrong port, origin, set-but-empty env) look like failures, rule them out before blaming the code.
 4. Mark as completed only work this agent actually did. Todos that require the human (paste a secret, record a video, click Stripe) stay pending or cancelled — do not mark them complete.
 
 ### Step 3: Complete Development
@@ -69,6 +69,7 @@ Do not add a test framework if the plan or project forbade one. Use the plan's n
 - Review plan critically first
 - Follow plan steps exactly
 - Don't skip verifications
+- Commit granularity follows the project convention (e.g. one commit per feature at "done" — keep red/green cycles uncommitted until then)
 - Reference skills when plan says to
 - Stop when blocked, don't guess
 - Never start implementation on main/master branch without explicit user consent

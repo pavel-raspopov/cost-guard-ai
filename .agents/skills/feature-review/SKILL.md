@@ -79,7 +79,7 @@ Check:
 
 Check:
 
-- Error handling — what happens when things go wrong? Are errors caught and handled or does the feature silently fail?
+- Error handling — what happens when things go wrong? Are errors caught and handled or does the feature silently fail? Catches that map unexpected errors to `null`/fallback copy hide contract drift — check what is swallowed and whether unexpected (non-401) errors are logged.
 - Edge cases — empty states, loading states, missing data — are these handled?
 - Console errors — any errors or warnings in the browser or terminal?
 - Obvious bugs — anything that would clearly break for a real user?

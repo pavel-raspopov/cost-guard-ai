@@ -11,6 +11,8 @@ Write comprehensive implementation plans assuming the engineer has zero context 
 
 Assume they are a skilled developer, but know almost nothing about our toolset or problem domain. Assume they don't know good test design very well.
 
+**Commit granularity follows the project's delivery convention** — e.g. one commit per feature at "done": keep the red/green cycles and micro-steps uncommitted until then, unless the project says otherwise.
+
 **Announce at start:** "I'm using the writing-plans skill to create the implementation plan."
 
 **Context:** If working in an isolated worktree, it should have been created via the `superpowers:using-git-worktrees` skill at execution time.
@@ -49,7 +51,9 @@ independently testable deliverable.
 - "Run it to make sure it fails" - step
 - "Implement the minimal code to make the test pass" - step
 - "Run the tests and make sure they pass" - step
-- "Commit" - step
+- "Commit" - step (respect the project's commit convention — e.g. one commit per feature at "done"; leave red/green cycles uncommitted)
+
+If the feature changes a workspace library consumed via built output, include a "rebuild the lib before consumer tests" step (or run the root pipeline that orders build → test).
 
 If the project has no test runner and the spec names other verification, replace the red-green steps with those exact commands (lint, build, manual click-through). Do not invent a test framework in the plan.
 
@@ -149,7 +153,7 @@ Every step must contain the actual content an engineer needs. These are **plan f
 - Exact file paths always
 - Complete code in every step — if a step changes code, show the code
 - Exact commands with expected output
-- DRY, YAGNI, TDD (or named lint/build/manual verify when the project has no runner), frequent commits
+- DRY, YAGNI, TDD (or named lint/build/manual verify when the project has no runner), commits per the project convention (frequent local commits or one commit per feature at "done")
 
 ## Self-Review
 

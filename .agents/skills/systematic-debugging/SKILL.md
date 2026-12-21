@@ -67,7 +67,7 @@ You MUST complete each phase before proceeding to the next.
    - What changed that could cause this?
    - Git diff, recent commits
    - New dependencies, config changes
-   - Environmental differences
+   - Environmental differences — rule out environment mismatches before blaming the code: wrong port, origin/CORS, set-but-empty env vars, stale caches or prebuilt `dist` (workspace libs need a rebuild)
 
 4. **Gather Evidence in Multi-Component Systems**
 

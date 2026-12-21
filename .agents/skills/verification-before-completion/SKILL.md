@@ -48,6 +48,8 @@ Skip any step = lying, not verifying
 | Regression test works | Red-green cycle verified | Test passes once |
 | Agent completed | VCS diff shows changes | Agent reports "success" |
 | Requirements met | Line-by-line checklist | Tests passing |
+| Workspace lib change works | Consumer tests pass after rebuilding the lib (root pipeline) | Stale built `dist` |
+| Contract shape | Response parsed with the shared schema on disk / in test | Tool display output, HTTP 200 alone |
 
 ## Red Flags - STOP
 
@@ -87,6 +89,12 @@ Skip any step = lying, not verifying
 ❌ "I've written a regression test" (without red-green verification)
 ```
 
+**Contract shape:**
+```
+✅ [Parse response with the client's shared schema] [Shape matches] "Contract holds"
+❌ "Endpoint returns 200" (a guard-built `{ id, email }` claims object fails the client schema)
+```
+
 **Build:**
 ```
 ✅ [Run build] [See: exit 0] "Build passes"
@@ -124,15 +132,28 @@ at runtime — all invisible to green tests. For any feature with a user-visible
 surface, climb the full ladder before claiming "done":
 
 **The verification ladder:**
-1. **Unit/component tests** — logic in isolation (already the norm).
+1. **Unit/component tests** — logic in isolation (already the norm). Keep
+   `strictTemplates` (`angularCompilerOptions.strict`) ON — template type
+   errors are compile errors; route-data components need a routed spec. After
+   changing a monorepo workspace lib, rebuild it before consumer tests —
+   consumers resolve built `dist`, not `src` (root turbo pipelines order
+   build → test).
 2. **Contract tests** — API responses asserted against the *shared zod schema*
-   the client parses with (not just HTTP status codes). HTTP error mocks must
+   the client parses with (not just HTTP status codes; a 200 whose body fails
+   the schema parse is a contract bug). Guard-built identities are claims, not
+   users: resolve the full record from the DB where the client contract
+   requires it. Never let `catchError(() => of(null))` swallow unexpected
+   (non-401) errors — log before mapping to null. HTTP error mocks must
    use the real rejection shape (`HttpErrorResponse` body on `.error`), never
-   `new Error(...)`. Form tests must click the real submit button, not
-   dispatch synthetic events.
+   `new Error(...)`; UI surfaces the API message first (`err.error?.message`
+   → `Error.message` → fallback). Form tests must click the real submit
+   button, not dispatch synthetic events.
 3. **Artifact probes** — after build, assert on the *emitted output*, not the
    inputs (see `.github/scripts/stylesheet-probe.mjs` for the pattern: compiled
-   utilities present, no raw directives).
+   utilities present, no raw directives). Probe logic lives in a committed
+   script file, never inline `node -e` in YAML (escaping layers mangle it);
+   validate the probe in both directions — good output passes, seeded-bad
+   output fails.
 4. **Live run** — drive the real UI in headless Chromium (puppeteer is
    available via impeccable's toolchain; Chromium is cached) through the
    feature's happy path AND at least one unhappy path:
@@ -140,14 +161,28 @@ surface, climb the full ladder before claiming "done":
    - assert DOM outcomes (navigation, visible alerts, rendered text);
    - sweep the browser console — zero unexpected errors (expected probes, e.g.
      the auth guard's 401 restore while logged out, are documented exclusions);
-   - verify persistence interactions (reload keeps state) where applicable.
+   - verify persistence interactions (reload keeps state) where applicable;
+   - sweep every user-visible page, including "boring" placeholder pages.
 
 **Honesty rules:**
 - "Verified visually" may only be claimed from an *executed* browser session
   or explicit user confirmation — never assumed from green tests.
 - Distinguish agent-executed checks from user-attended checks in session notes.
-- Keep the throwaway e2e probe patterns (start servers detached, poll
-  readiness, filter expected console noise) — see skill-observations #10.
+- Long-running verification targets need detached setup + short polling
+  steps: start dev servers detached, poll readiness separately; resolve
+  transitive tools (e.g. puppeteer) with
+  `createRequire('<pnpm-home>/<pkg>/package.json')`; when serving on a
+  non-default port, restart the API with `PUBLIC_WEB_URL` overridden (env
+  loading does not override existing values); kill by port.
+
+**Verify what landed on disk:**
+- If a privacy/redaction layer sits between generation and the filesystem —
+  or tool display output looks rewritten — probe the on-disk bytes with
+  non-printing boolean checks (e.g. `/regex/.test(s)`) before editing or
+  concluding corruption.
+- In fixtures and seed data, construct sensitive-shaped literals (emails,
+  tokens) at runtime — e.g. `['dev','example.com'].join('@')` — so a
+  redaction layer can never corrupt the source file.
 
 ## When To Apply
 

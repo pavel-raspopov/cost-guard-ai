@@ -225,6 +225,23 @@ BEFORE creating mock responses:
   If uncertain: Include all documented fields
 ```
 
+### Mock identity is captured by value
+
+Reassigning a variable after it was passed into a provider does nothing — the
+provider holds the original function. Share a mutable holder object across the
+describe block and swap its methods per test:
+
+```typescript
+const authMock = { login: vi.fn() };
+// providers: [{ provide: AuthService, useValue: authMock }]
+authMock.login = vi.fn().mockResolvedValue(user); // works — same object
+```
+
+Overriding a provider after the test module has been instantiated
+(`TestBed.overrideProvider`) throws — decide mocks before creation. Services
+that navigate need a guarded `navigateByUrl` (try/catch) or a dummy route in
+the test router.
+
 ## Anti-Pattern 5: Integration Tests as Afterthought
 
 **The violation:**
