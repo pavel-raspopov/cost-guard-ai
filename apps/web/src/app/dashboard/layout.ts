@@ -1,8 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../auth/auth.service';
-import { CgAlertTicker } from '../shared';
-import { DASHBOARD_MOCKS } from './mocks';
+import { CgAlertTicker, type AlertTickerItem } from '../shared';
 
 const NAV = [
   { path: '/dashboard', label: 'Overview', icon: '◱', exact: true },
@@ -36,7 +35,7 @@ const NAV = [
             </a>
           }
         </nav>
-        <p class="mt-auto px-3 text-xs text-ink-3">Phase 1 · mock data</p>
+        <p class="mt-auto px-3 text-xs text-ink-3">Phase 2 · live data</p>
       </aside>
 
       <div class="flex min-w-0 flex-1 flex-col">
@@ -64,5 +63,5 @@ const NAV = [
 export class DashboardLayout {
   protected readonly auth = inject(AuthService);
   protected readonly nav = NAV;
-  protected readonly alerts = DASHBOARD_MOCKS.alerts;
+  protected readonly alerts: readonly AlertTickerItem[] = [];
 }

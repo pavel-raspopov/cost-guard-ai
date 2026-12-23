@@ -1,128 +1,199 @@
-import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
-import { pctOf } from '@costguard/shared';
 import {
-  CgCard,
-  CgChartLine,
-  CgMoney,
-  CgProgressBar,
-} from '../shared';
-import { DashboardMockData, DASHBOARD_MOCKS } from './mocks';
+  ChangeDetectionStrategy,
+  Component,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+import type { UsageAggregatesResponse } from '@costguard/shared';
+import { AuthService } from '../auth/auth.service';
+import { CgButton, CgCard, CgChartLine, CgEmptyState, CgMoney } from '../shared';
+import { UsageService } from '../usage/usage.service';
+import {
+  currentMonthRange,
+  fillDailySeries,
+  rangeEndingToday,
+  resolveTimeZone,
+} from '../usage/usage-dates';
 
-/** Overview — month-vs-budget hero, 30d trend, top models, subscriptions. Mock data (Phase 1). */
+/** Overview — live month spend, 30-day trend, top models. Budgets/subs arrive in later phases. */
 @Component({
   selector: 'cg-overview',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CgCard, CgChartLine, CgMoney, CgProgressBar],
+  imports: [RouterLink, CgButton, CgCard, CgChartLine, CgEmptyState, CgMoney],
   template: `
     <div class="space-y-8">
-      <!-- Hero: month vs budget -->
-      <cg-card>
-        <div class="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p class="text-xs font-medium uppercase tracking-widest text-ink-3">Month vs budget</p>
-            <p class="mt-2 flex items-baseline gap-2">
-              <cg-money class="text-2xl font-semibold" [value]="data.month.monthSpend" />
-              <span class="text-sm text-ink-3">
-                of <cg-money [value]="data.month.budgetLimit" />
-              </span>
-            </p>
-          </div>
-          <p class="text-sm" [class]="statusClass()">
-            {{ statusLabel() }}
-          </p>
+      @if (error(); as err) {
+        <div
+          role="alert"
+          class="flex items-center justify-between gap-3 rounded-md border border-border bg-surface-2 px-3 py-2 text-sm text-danger"
+        >
+          <span>{{ err }}</span>
+          <button cg-button variant="secondary" type="button" (click)="load()">Retry</button>
         </div>
-        <div class="mt-5">
-          <cg-progress-bar
-            [value]="data.month.monthSpend"
-            [max]="data.month.budgetLimit"
-            label="Monthly budget usage"
-          />
-        </div>
-      </cg-card>
+      }
 
-      <!-- 30-day trend -->
-      <cg-card>
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-semibold text-ink">Spend — last 30 days</h2>
-          <cg-money class="text-sm text-ink-2" [value]="thirtyDayTotal()" />
-        </div>
-        <div class="mt-4 h-28">
-          <cg-chart-line [points]="data.dailySpend" label="Daily spend, last 30 days" />
-        </div>
-      </cg-card>
+      @if (loading() && !month() && !thirty()) {
+        <p role="status" class="text-sm text-ink-2">Loading usage…</p>
+      } @else if (month(); as m) {
+        @if (thirty(); as t) {
+          @if (isEmpty()) {
+            <cg-card>
+              <cg-empty-state
+                icon="📊"
+                title="No usage yet"
+                message="Connect an OpenRouter key in Settings — the first sync starts your ledger."
+              >
+                <a
+                  routerLink="/dashboard/settings"
+                  class="text-sm text-accent transition-colors hover:text-accent-strong"
+                >
+                  Add a provider key
+                </a>
+              </cg-empty-state>
+            </cg-card>
+          } @else {
+            <cg-card>
+              <div class="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <p class="text-xs font-medium uppercase tracking-widest text-ink-3">This month</p>
+                  <p class="mt-2 flex items-baseline gap-2">
+                    <cg-money class="text-2xl font-semibold" [value]="monthTotal()" />
+                    <span class="num text-sm text-ink-3">
+                      {{ monthTransactions() }} transactions · {{ m.range.from }} → {{ m.range.to }}
+                    </span>
+                  </p>
+                </div>
+                <p class="text-sm text-ink-3">
+                  No budget yet —
+                  <a routerLink="/dashboard/budgets" class="text-accent hover:text-accent-strong">
+                    budgets arrive in Phase 4
+                  </a>
+                </p>
+              </div>
+            </cg-card>
 
-      <div class="grid gap-5 lg:grid-cols-5">
-        <!-- Top models -->
-        <cg-card class="lg:col-span-3">
-          <h2 class="text-sm font-semibold text-ink">Top models this month</h2>
-          <table class="mt-4 w-full text-sm">
-            <thead>
-              <tr class="text-left text-xs font-medium uppercase tracking-widest text-ink-3">
-                <th class="pb-2 font-medium">Model</th>
-                <th class="pb-2 text-right font-medium">Cost</th>
-                <th class="pb-2 text-right font-medium">Requests</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of data.topModels; track row.model) {
-                <tr class="border-t border-border">
-                  <td class="py-2 pr-2 text-ink">{{ row.model }}</td>
-                  <td class="py-2 text-right"><cg-money [value]="row.cost" /></td>
-                  <td class="num py-2 text-right text-ink-2">{{ row.requests }}</td>
-                </tr>
+            <cg-card>
+              <div class="flex items-center justify-between">
+                <h2 class="text-sm font-semibold text-ink">Spend — last 30 days</h2>
+                <cg-money class="text-sm text-ink-2" [value]="thirtyDayTotal()" />
+              </div>
+              @if (thirtyDayTotal() > 0) {
+                <div class="mt-4 h-28">
+                  <cg-chart-line [points]="dailyPoints()" label="Daily spend, last 30 days" />
+                </div>
+              } @else {
+                <p class="mt-4 text-sm text-ink-2">No spend in the last 30 days.</p>
               }
-            </tbody>
-          </table>
-        </cg-card>
+            </cg-card>
 
-        <!-- Subscriptions mini-list -->
-        <cg-card class="lg:col-span-2">
-          <h2 class="text-sm font-semibold text-ink">Subscriptions</h2>
-          <ul class="mt-4 space-y-2 text-sm">
-            @for (sub of data.subscriptions; track sub.name) {
-              <li class="flex items-center justify-between border-t border-border pt-2 first:border-t-0 first:pt-0">
-                <span [class]="sub.active ? 'text-ink' : 'text-ink-3 line-through'">{{ sub.name }}</span>
-                <cg-money class="text-ink-2" [value]="sub.monthlyCost" />
-              </li>
-            }
-          </ul>
-          <p class="mt-4 flex items-baseline justify-between border-t border-border pt-3 text-sm">
-            <span class="text-ink-2">Monthly rollup</span>
-            <cg-money [value]="subscriptionRollup()" />
-          </p>
-        </cg-card>
-      </div>
+            <div class="grid gap-5 lg:grid-cols-5">
+              <cg-card class="lg:col-span-3">
+                <h2 class="text-sm font-semibold text-ink">Top models this month</h2>
+                @if (topModels().length > 0) {
+                  <table class="mt-4 w-full text-sm">
+                    <thead>
+                      <tr
+                        class="text-left text-xs font-medium uppercase tracking-widest text-ink-3"
+                      >
+                        <th class="pb-2 font-medium">Model</th>
+                        <th class="pb-2 text-right font-medium">Cost</th>
+                        <th class="pb-2 text-right font-medium">Transactions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of topModels(); track row.provider + '|' + (row.model ?? '')) {
+                        <tr class="border-t border-border">
+                          <td class="py-2 pr-2 text-ink">{{ modelLabel(row.model) }}</td>
+                          <td class="py-2 text-right"><cg-money [value]="row.costMicroUsd" /></td>
+                          <td class="num py-2 text-right text-ink-2">{{ row.transactions }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                } @else {
+                  <p class="mt-4 text-sm text-ink-2">No model spend this month.</p>
+                }
+              </cg-card>
+
+              <cg-card class="lg:col-span-2">
+                <h2 class="text-sm font-semibold text-ink">Subscriptions</h2>
+                <cg-empty-state
+                  icon="⧉"
+                  title="Subscriptions arrive in Phase 3"
+                  message="Recurring subscriptions and the monthly rollup land next phase."
+                />
+              </cg-card>
+            </div>
+          }
+        }
+      }
     </div>
   `,
 })
-export class Overview {
-  protected readonly data: DashboardMockData = DASHBOARD_MOCKS;
+export class Overview implements OnInit {
+  private readonly usage = inject(UsageService);
+  private readonly auth = inject(AuthService);
 
-  protected readonly thirtyDayTotal = computed(() =>
-    this.data.dailySpend.reduce((acc, v) => acc + v, 0),
-  );
+  protected readonly month = signal<UsageAggregatesResponse | null>(null);
+  protected readonly thirty = signal<UsageAggregatesResponse | null>(null);
+  protected readonly loading = signal(false);
+  protected readonly error = signal<string | null>(null);
 
-  protected readonly subscriptionRollup = computed(() =>
-    this.data.subscriptions
-      .filter((s) => s.active)
-      .reduce((acc, s) => acc + s.monthlyCost, 0),
-  );
-
-  protected readonly monthPct = computed(() =>
-    Math.round(pctOf(this.data.month.monthSpend, this.data.month.budgetLimit)),
-  );
-
-  protected readonly statusLabel = computed(() => {
-    const pct = this.monthPct();
-    if (pct >= 100) return 'Over budget';
-    if (pct >= 80) return `Crossing soon — ${pct}% used`;
-    return `On track — ${pct}% used`;
+  protected readonly monthTotal = computed(() => this.month()?.totals.costMicroUsd ?? 0);
+  protected readonly monthTransactions = computed(() => this.month()?.totals.transactions ?? 0);
+  protected readonly thirtyDayTotal = computed(() => this.thirty()?.totals.costMicroUsd ?? 0);
+  protected readonly dailyPoints = computed(() => {
+    const agg = this.thirty();
+    return agg ? fillDailySeries(agg.byDay, agg.range.from, agg.range.to) : [];
   });
+  protected readonly topModels = computed(() => (this.month()?.byModel ?? []).slice(0, 5));
+  protected readonly isEmpty = computed(
+    () =>
+      !this.loading() &&
+      this.month() !== null &&
+      this.thirty() !== null &&
+      this.monthTotal() === 0 &&
+      this.thirtyDayTotal() === 0,
+  );
 
-  protected readonly statusClass = computed(() => {
-    const pct = this.monthPct();
-    if (pct >= 100) return 'text-danger';
-    if (pct >= 80) return 'text-warn';
-    return 'text-accent';
-  });
+  ngOnInit(): void {
+    void this.load();
+  }
+
+  async load(): Promise<void> {
+    this.error.set(null);
+    this.loading.set(true);
+    const tz = resolveTimeZone(this.auth.user()?.timezone);
+    try {
+      const [month, thirty] = await Promise.all([
+        this.usage.loadAggregates(currentMonthRange(tz)),
+        this.usage.loadAggregates(rangeEndingToday(30, tz)),
+      ]);
+      this.month.set(month);
+      this.thirty.set(thirty);
+    } catch (err) {
+      this.error.set(this.message(err, 'Could not load usage. Try again.'));
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  protected modelLabel(model: string | null): string {
+    return model ?? 'Unattributed';
+  }
+
+  private message(err: unknown, fallback: string): string {
+    const apiMessage = (err as { error?: { message?: unknown } } | null)?.error?.message;
+    const fromApi =
+      typeof apiMessage === 'string'
+        ? apiMessage
+        : Array.isArray(apiMessage)
+          ? apiMessage.join(', ')
+          : null;
+    const fromError = err instanceof Error && err.message ? err.message : null;
+    return fromApi ?? fromError ?? fallback;
+  }
 }

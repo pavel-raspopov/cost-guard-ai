@@ -150,11 +150,19 @@ async function main() {
       const suitePath = join(suitesDir, file);
       const { name, run } = await import(`file://${suitePath.replace(/\\/g, '/')}?t=${Date.now()}`);
       const suiteName = name ?? file.replace(/\.mjs$/, '');
-      if (selected.length > 0 && !selected.includes(suiteName) && !selected.includes(file.replace(/\.mjs$/, ''))) {
+      if (
+        selected.length > 0 &&
+        !selected.includes(suiteName) &&
+        !selected.includes(file.replace(/\.mjs$/, ''))
+      ) {
         continue;
       }
       log(`\nQA suite: ${suiteName}`);
       try {
+        // Suites are independent; clear shared Redis throttle state so logins
+        // from earlier suites do not trip the login limit (phase2-jobs tests
+        // the throttler boundary itself after clearing keys again).
+        clearThrottleKeys(root);
         await run({
           root,
           browser,

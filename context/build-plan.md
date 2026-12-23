@@ -54,9 +54,9 @@ Mirrors `context/project-brief.md`. Update `progress-tracker.md` after each item
 
 **Logic:** `/usage` list + aggregates (day/model/provider), manual create, idempotent sync path, CSV export. Tests for dedupe (re-run safe). Shipped as `GET /usage`, `GET /usage/aggregates`, `POST /usage`, `GET /usage/export.csv` (user-timezone date range, exact µUSD aggregates, CSV formula guard) + `phase2-usage` QA suite; no migration, no new deps.
 
-### 07 Dashboard on real data
+### 07 Dashboard on real data — done 2026-12-23
 
-**UI:** overview + usage pages switch mock → live aggregates; empty states.
+**UI:** overview + usage pages switch mock → live aggregates; empty states. Overview shows live month-to-date spend, 30-day chart, top models, "No budget yet" (Phase 4) and Phase 3 subscriptions placeholder; Usage page has 7/30/90-day presets, summary stats, daily bars, provider/model tables, 50/page transactions and CSV export link; table dates render short in the user timezone (`Dec 23`); preset/page loads are sequenced so stale responses and failed reloads cannot desync range, data, and export link.
 
 ---
 
@@ -142,7 +142,7 @@ Mirrors `context/project-brief.md`. Update `progress-tracker.md` after each item
 - [x] 05 Connections
 - [x] 05a Async jobs (Redis + BullMQ) — `usage-sync` done; `budget-check`/`alert-delivery` hardening in 12
 - [x] 06 Usage aggregation API
-- [ ] 07 Dashboard on real data
+- [x] 07 Dashboard on real data
 - [ ] 08 Subscriptions API
 - [ ] 09 Subscriptions UI
 - [ ] 10 Budgets API

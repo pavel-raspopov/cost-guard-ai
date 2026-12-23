@@ -198,6 +198,7 @@ GET  /usage/export.csv?from&to&provider&model&source     → text/csv attachment
 - **Manual create (`POST /usage`):** body `createUsageEntrySchema` (shared) — `costUsd > 0` required (0 → 400), `source` must be `'manual'` (api_sync/csv → 400), `dedupeHash: null`, `connectionId: null`, tokens 0. Date-only `occurredAt` anchored at `12:00:00.000Z`; omitted → now.
 - **CSV export:** columns `occurred_at,provider,model,source,tokens_prompt,tokens_completion,cost_usd,note`, chronological asc, `\r\n` line endings, RFC-4180 quoting + `'` formula-injection prefix for cells starting with `= + - @`, `cost_usd` as exact 6-dp USD; `Content-Disposition: attachment; filename="costguard-usage-<from>-to-<to>.csv"`.
 - **Idempotency:** sync dedupe unchanged (`dedupe_hash` unique + `FOR UPDATE` + stale-fetch guard in `ConnectionsService`); manual rows have `dedupeHash=null` so they never collide. QA suite `phase2-usage` proves re-run safety live (unchanged re-sync adds no rows; aggregates/CSV stay exact). No migration / schema change; no new deps.
+- **Web consumers (07, implemented):** `/dashboard` Overview reads month-to-date + last-30-day aggregates (`GET /usage/aggregates`); `/dashboard/usage` reads aggregates + paginated transactions (`GET /usage`, 50/page) and links CSV export (`GET /usage/export.csv`). Responses are zod-parsed against the shared schemas with `withCredentials`; date ranges use the user's timezone (fallback UTC).
 
 ### Telegram alert pipeline
 

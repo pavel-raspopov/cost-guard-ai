@@ -32,18 +32,19 @@ describe('DashboardLayout', () => {
     const fixture = TestBed.createComponent(DashboardLayout);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
-    const links = Array.from(el.querySelectorAll('aside nav a')).map(
-      (a) => a.querySelector('span:last-child')!.textContent!.trim(),
+    const links = Array.from(el.querySelectorAll('aside nav a')).map((a) =>
+      a.querySelector('span:last-child')!.textContent!.trim(),
     );
     expect(links).toEqual(['Overview', 'Usage', 'Subscriptions', 'Budgets', 'Settings']);
   });
 
-  it('shows the signed-in user email and the mock alert ticker', async () => {
+  it('shows the signed-in user email and the empty alert ticker', async () => {
     const fixture = TestBed.createComponent(DashboardLayout);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain(testEmail);
     expect(el.querySelector('cg-alert-ticker')).not.toBeNull();
-    expect(el.textContent).toContain('AI budget at 64%');
+    expect(el.textContent).toContain('No alerts');
+    expect(el.textContent).not.toContain('AI budget at 64%');
   });
 });

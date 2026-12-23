@@ -20,9 +20,8 @@ export const routes: Routes = [
       { path: '', component: Overview, title: 'Overview — CostGuard AI' },
       {
         path: 'usage',
-        component: Placeholder,
+        loadComponent: () => import('./dashboard/usage').then((m) => m.UsagePage),
         title: 'Usage — CostGuard AI',
-        data: { phase: 'Phase 2' },
       },
       {
         path: 'subscriptions',
@@ -64,4 +63,3 @@ export const routes: Routes = [
   },
   { path: '**', redirectTo: '' },
 ];
-
