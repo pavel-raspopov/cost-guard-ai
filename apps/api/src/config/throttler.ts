@@ -1,6 +1,6 @@
 import type { ConfigService } from '@nestjs/config';
 import type { ExecutionContext } from '@nestjs/common';
-import type { ThrottlerModuleOptions } from '@nestjs/throttler';
+import type { ThrottlerModuleOptions, ThrottlerStorage } from '@nestjs/throttler';
 import { AuthController } from '../modules/auth/auth.controller.js';
 import { TelegramController } from '../modules/telegram/telegram.controller.js';
 
@@ -75,27 +75,33 @@ function isTelegramAuth(context: ExecutionContext): boolean {
  * endpoints (login, register, Telegram initData auth). Limits come from env
  * (RATE_LIMIT_*) with sane defaults; tester can override via ConfigService.
  */
-export function buildThrottlerOptions(config: ConfigService): ThrottlerModuleOptions {
+export function buildThrottlerOptions(
+  config: ConfigService,
+  storage: ThrottlerStorage,
+): ThrottlerModuleOptions {
   const limits = readRateLimitSettings(config);
-  return [
-    { name: 'default', ttl: limits.ttlMs, limit: limits.globalMax },
-    {
-      name: 'login',
-      ttl: limits.ttlMs,
-      limit: limits.loginMax,
-      skipIf: (context) => !isLogin(context),
-    },
-    {
-      name: 'register',
-      ttl: limits.ttlMs,
-      limit: limits.registerMax,
-      skipIf: (context) => !isRegister(context),
-    },
-    {
-      name: 'telegram-auth',
-      ttl: limits.ttlMs,
-      limit: limits.telegramAuthMax,
-      skipIf: (context) => !isTelegramAuth(context),
-    },
-  ];
+  return {
+    storage,
+    throttlers: [
+      { name: 'default', ttl: limits.ttlMs, limit: limits.globalMax },
+      {
+        name: 'login',
+        ttl: limits.ttlMs,
+        limit: limits.loginMax,
+        skipIf: (context) => !isLogin(context),
+      },
+      {
+        name: 'register',
+        ttl: limits.ttlMs,
+        limit: limits.registerMax,
+        skipIf: (context) => !isRegister(context),
+      },
+      {
+        name: 'telegram-auth',
+        ttl: limits.ttlMs,
+        limit: limits.telegramAuthMax,
+        skipIf: (context) => !isTelegramAuth(context),
+      },
+    ],
+  };
 }

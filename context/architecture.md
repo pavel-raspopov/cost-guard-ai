@@ -14,12 +14,12 @@
 | Money       | integer µUSD (micro-dollars, bigint)                                              | One unit across ledger, budgets, forecasts                                                           |
 | Tests       | Vitest 4                                                                          | Unit + component + integration                                                                       |
 | Delivery    | Docker Compose (dev/prod) + k8s manifests + GitHub Actions                        | Local → prod-like → optional k3s                                                                     |
-| Jobs/Queue  | Redis 7 + BullMQ — **planned** (05a)                                              | Background jobs (sync, budget-check, alert delivery), retry/backoff, delayed jobs, distributed lock; Redis also rate-limit store, optional aggregate cache + JWT `jti` denylist |
+| Jobs/Queue  | Redis 7 + BullMQ (implemented 05a; budget-check/alert-delivery hardening in 12) | `usage-sync` BullMQ 6 Job Scheduler/queue/worker, retry/backoff, delayed retries, distributed lock; Redis also shared rate-limit store and `/health` dependency; budget-check/alert-delivery + Telegram retry land in 12; optional aggregate cache + JWT `jti` denylist remain deferred |
 | Analytics   | GraphQL (`@nestjs/graphql` code-first + DataLoader) — **planned** (14a)           | Read-only BFF for dashboard / Mini App analytics; REST stays for auth, webhooks, Mini App auth, writes |
 | Cloud (AWS) | S3, SSM Parameter Store / Secrets Manager, IAM via GitHub OIDC, ECR — **planned** (18–19) | Nightly `pg_dump` backups + CSV export/import, prod secrets, keyless deploy, images          |
 | IaC         | Terraform + LocalStack — **planned** (19)                                         | All AWS infra as code; S3/SSM/IAM emulated locally and in CI                                         |
 
-**Planned** rows are owner-approved additions recorded 2026-12-21; they are **not implemented yet** and nothing in the current code depends on them. See Flows (Job queue, GraphQL read-BFF, AWS secrets/backups), Delivery Tiers, and "Considered and rejected".
+**Planned** rows are owner-approved additions recorded 2026-12-21; they are **not implemented yet** and nothing in the current code depends on them. The Jobs/Queue row is now **implemented for the 05a `usage-sync` slice** (see "Job queue"); budget-check/alert-delivery and the remaining planned rows (GraphQL 14a, AWS 18–19) are still planned. See Flows (Job queue, GraphQL read-BFF, AWS secrets/backups), Delivery Tiers, and "Considered and rejected".
 
 ---
 
@@ -38,7 +38,7 @@ cost-guard-ai/
 │           db/ (schema.ts, client.ts, migrations/),
 │           modules/ (auth, users, connections, usage, subscriptions,
 │                     budgets, alerts, telegram, forecasting,
-│                     jobs/ [planned 05a], graphql/ [planned 14a]),
+│                     jobs/, graphql/ [planned 14a]),
 │           common/ (guards, interceptors, filter, types) }
 ├── libs/shared/                               # zod DTOs, enums, money.ts, forecast.ts
 ├── infra/
@@ -150,7 +150,8 @@ Indexes: `(user_id, occurred_at desc)`, `(connection_id, occurred_at)`.
 
 `period_key` is computed from the budget `period` + the user's `timezone` (monthly `YYYY-MM`, weekly ISO `YYYY-Www`) and stored on insert. Unique index `alert_events_budget_threshold_period_idx` on `(budget_id, threshold_pct, period_key)` — one alert per threshold per budget period; re-runs / restarts never duplicate (the previous full-`delivered_at` index could not dedupe a period). Migration: `drizzle/0001_premium_pyro.sql`.
 
-**Jobs state lives in Redis (BullMQ, planned 05a) — not in Postgres.** Queue state (waiting/active/delayed/completed/failed, repeat schedules, retry counts, locks) is Redis-only. **No database schema change is planned** for the queue; job side effects keep persisting through the existing idempotent Postgres writes (`usage_transactions.dedupe_hash`, `alert_events_budget_threshold_period_idx`).
+**Jobs state lives in Redis (BullMQ, implemented 05a) — not in Postgres.** Queue state (waiting/active/delayed/completed/failed, job schedulers, retry counts, locks) is Redis-only. **No database schema change** was needed for the queue; job side effects keep persisting through the existing idempotent Postgres writes (`usage_transactions.dedupe_hash`, `alert_events_budget_threshold_period_idx`).
+
 ---
 
 ## Money & Forecast Rules
@@ -178,9 +179,9 @@ cron(SYNC_CRON / manual "Sync now")
   → budget check (below) runs afterward
 ```
 
-Idempotent by `dedupe_hash` unique — re-runs, failures, and manual replays never double-count. Unknown models attributed as `model=null`, provider `openrouter`.
+Idempotent by `dedupe_hash` unique — re-runs, failures, and manual replays never double-count. Unknown models attributed as `model=null`, provider `openrouter`. Inside the transaction, `ConnectionsService.sync` also holds a **stale-fetch guard**: `lastSyncedAt` records the fetch start time, and a fetch that started at or before the stored `lastSyncedAt` (`fetchStartedAt <= lastSyncedAt`) is skipped — overlapping syncs (manual + queued, or duplicate jobs) cannot regress the snapshot or double-count.
 
-**Planned (05a):** `cron(SYNC_CRON / manual "Sync now")` becomes a BullMQ repeatable job / enqueue (cron producer → queue → worker with distributed lock + retry/backoff); the delta/idempotency logic above is unchanged — see "Job queue".
+**Implemented (05a):** scheduled sync is driven by the BullMQ 6 Job Scheduler `usage-sync-cron` (`USAGE_SYNC_CRON`, default `0 * * * *`) → `usage-sync` queue → `fan-out` job → one `sync-connection` job per active connection → worker with distributed lock + retry/backoff, reusing the exact same idempotent `ConnectionsService.sync` delta logic above. Manual "Sync now" (`POST /connections/:id/sync`) stays **synchronous** — see "Job queue".
 
 ### Telegram alert pipeline
 
@@ -191,25 +192,35 @@ budget check (cron / post-sync)
   → grammY: sendMessage(chat_id, message + mini-app deep link)
 ```
 
-**Planned (05a / 12):** both the OpenRouter sync and the budget-check/alert pipeline move behind BullMQ queues — see "Job queue" below. The idempotency guarantees (`dedupe_hash`, `alert_events` unique index) stay the source of truth; the queue adds retry/backoff and a distributed lock, not new Postgres state.
+**Planned (12):** the budget-check / alert-delivery pipeline moves behind BullMQ (`budget-check` / `alert-delivery` queues, `BUDGET_CHECK_CRON`, grammY `sendMessage` retry) — see "Job queue" below. The idempotency guarantees (`dedupe_hash`, `alert_events` unique index) stay the source of truth; the queue adds retry/backoff and a distributed lock, not new Postgres state.
 
-### Job queue (Redis + BullMQ) — PLANNED (05a, hardened in 12)
+### Job queue (Redis + BullMQ) — 05a `usage-sync` slice implemented
 
-> Not implemented yet; recorded as an owner decision 2026-12-21.
+> 05a (2026-12-23) implements the `usage-sync` slice below. `budget-check` / `alert-delivery` queues, `BUDGET_CHECK_CRON` and Telegram `sendMessage` retry are still **planned for item 12**.
 
 ```
-cron producer (repeatable BullMQ job, USAGE_SYNC_CRON / BUDGET_CHECK_CRON)
-  → enqueue job on queue('usage-sync' | 'budget-check' | 'alert-delivery')
-  → worker (same API process, or dedicated worker in 16/17)
-       ├─ acquire distributed lock (per connection / per budget period) — skip if held
-       ├─ execute idempotent work (dedupe_hash / alert_events unique index)
-       ├─ on failure: BullMQ retry with exponential backoff (delayed job)
+Implemented (05a):
+BullMQ 6 Job Scheduler `usage-sync-cron` (USAGE_SYNC_CRON, default 0 * * * *)
+  → queue('usage-sync')
+  → `fan-out` job: ConnectionsService.listActiveSyncTargets()
+       → enqueue one `sync-connection` job per active openrouter connection
+  → UsageSyncProcessor (same API process; dedicated worker in 16/17)
+       ├─ acquire Redis lock per connection (SET NX PX 60s + Lua compare-and-delete release) — skip if held
+       ├─ ConnectionsService.sync (FOR UPDATE + stale-fetch timestamp guard + dedupe_hash remain the idempotency source of truth)
+       ├─ permanent failure (404/400/422) → UnrecoverableError (no retry)
+       └─ transient failure → BullMQ exponential backoff (attempts: 4, 5s) → delayed retry
+
+Planned (item 12):
+cron producer (BUDGET_CHECK_CRON)
+  → queue('budget-check' | 'alert-delivery')
+  → worker with distributed lock (per budget period)
+       ├─ idempotent work (alert_events unique index)
+       ├─ BullMQ retry with exponential backoff (delayed job)
        └─ alert-delivery: grammY sendMessage retried on Telegram/network failure
-  → delayed jobs (e.g. re-check after sync, deferred retries)
 ```
 
 - **Why:** sync / budget-check / alert delivery must survive restarts, retry transient failures (Telegram/OpenRouter rate limits, network), and — with multiple API replicas — never double-run (distributed lock + idempotent writes).
-- **Redis reuse (same instance):** shared `@nestjs/throttler` rate-limit store (replaces in-memory store), optional aggregate cache, optional JWT `jti` denylist (revocation) — each added only as its own thin slice if/when needed.
+- **Redis reuse (same instance):** 05a implements the shared `@nestjs/throttler` rate-limit store (`RedisThrottlerStorage`, atomic Lua script — replaces the in-memory store), the distributed lock, and `/health` Redis readiness. Optional aggregate cache and optional JWT `jti` denylist remain deferred thin slices on the same Redis instance.
 - **Data:** all queue state in Redis; no Postgres schema change.
 - **Not planned:** RabbitMQ / Kafka — see "Considered and rejected".
 
@@ -297,19 +308,18 @@ Swagger/OpenAPI at `/docs`. **Policy (2026-12-21):** public in dev/test; in prod
 ## Env Vars (validated at startup — see `.env.example` + `apps/api/src/config/env.ts`)
 
 - **Runtime:** `NODE_ENV` (development | test | production), `PORT` (default 3000), `TRUST_PROXY` (Express trust proxy; default 1 hop in production, false in dev).
-- **Required:** `DATABASE_URL`, `JWT_SECRET` (≥ 32 chars, `change-me…` placeholder rejected), `JWT_EXPIRES_IN` (default `7d`), `PUBLIC_WEB_URL`, `TELEGRAM_BOT_TOKEN` (non-empty; startup fails fast otherwise).
+- **Required:** `DATABASE_URL`, `REDIS_URL` (`redis://` or `rediss://` — BullMQ queues + shared rate-limit store + `/health`; never logged, may contain a password), `JWT_SECRET` (≥ 32 chars, `change-me…` placeholder rejected), `JWT_EXPIRES_IN` (default `7d`), `PUBLIC_WEB_URL`, `TELEGRAM_BOT_TOKEN` (non-empty; startup fails fast otherwise).
 - **Encryption key (05 Connections):** `ENCRYPTION_KEY` — 64 hex chars (32 bytes) for AES-256-GCM provider-key encryption. **Required in production** (startup validation fails without it; load from SSM Parameter Store / Secrets Manager via the compute role, never `.env`). Optional in dev/test — when unset a key is derived from `JWT_SECRET`. **Future note:** changing/rotating the key makes existing `provider_connections.encrypted_api_key` rows unreadable; implement a key-version/dual-read migration before rotating.
 - **Auth/security:** `REGISTRATION_ENABLED` (default true dev/test, false production), `SWAGGER_USER`, `SWAGGER_PASSWORD`, `RATE_LIMIT_TTL_MS` (60000), `RATE_LIMIT_GLOBAL_MAX` (120), `RATE_LIMIT_LOGIN_MAX` (5), `RATE_LIMIT_REGISTER_MAX` (10), `RATE_LIMIT_TELEGRAM_AUTH_MAX` (10).
-- **Optional (Phase 2 / bot):** `OPENROUTER_BASE_URL`, `OPENROUTER_API_KEY`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET`, `PUBLIC_API_URL`, `USAGE_SYNC_CRON`, `BUDGET_CHECK_CRON`.
-- **Planned (not yet read by code — added with 05a / 14a / 18–19):**
-  - `REDIS_URL` — BullMQ queues + shared rate-limit store (optional aggregate cache, JWT `jti` denylist).
+- **Optional (Phase 2 / bot):** `OPENROUTER_BASE_URL`, `OPENROUTER_API_KEY`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET`, `PUBLIC_API_URL`; `USAGE_SYNC_CRON` (BullMQ Job Scheduler pattern, 5 or 6 fields; default `0 * * * *` — active in 05a); `BUDGET_CHECK_CRON` (still reserved for item 12, not read by code).
+- **Planned (not yet read by code — added with 14a / 18–19):**
   - `GRAPHQL_ENABLED` — read-only GraphQL BFF toggle (default false until 14a lands).
   - `AWS_REGION`, `AWS_ROLE_ARN` — GitHub Actions OIDC federation role for deploy/ECR push (CI only, not app runtime); no static AWS keys.
   - `BACKUP_BUCKET` / `S3_BUCKET` — nightly `pg_dump` backups and CSV export/import.
   - `SECRETS_PREFIX` — SSM Parameter Store path prefix for prod secrets.
 - **Prod secrets (planned):** in AWS production, `JWT_SECRET`, `ENCRYPTION_KEY` and `TELEGRAM_BOT_TOKEN` are loaded at boot from SSM Parameter Store / Secrets Manager through the compute role (instance profile / task role / IRSA) — **no secrets in `.env` in prod**. Local dev keeps `.env` + `.env.example` as the contract.
 
-Startup runs a zod schema over the environment (`ConfigModule.forRoot({ validate: validateEnv })`) and throws a single error listing every missing/invalid variable.
+Startup runs a zod schema over the environment (`ConfigModule.forRoot({ validate: validateEnv })`) and throws a single error listing every missing/invalid variable. Redis connectivity is also fail-fast at bootstrap: the scheduler registration times out within **5 s** if Redis is unreachable, so the API exits non-zero instead of listening in a degraded state.
 
 ---
 
@@ -317,8 +327,8 @@ Startup runs a zod schema over the environment (`ConfigModule.forRoot({ validate
 
 ### Tier 0 — daily dev (local)
 
-`infra/docker/compose.yml` runs only **Postgres 17** (+ pgAdmin optional). Web/API run natively (`pnpm dev`) for hot reload. Telegram webhook testing via `cloudflared tunnel` (documented in `library-docs.md`).
-**Planned:** add Redis 7 to the dev compose (05a) and **LocalStack** (S3/SSM/IAM emulation) for AWS-dependent local work (19).
+`infra/docker/compose.yml` runs **Postgres 17 + Redis 7** (host :5433 / :6379; + pgAdmin optional). Web/API run natively (`pnpm dev`) for hot reload. Telegram webhook testing via `cloudflared tunnel` (documented in `library-docs.md`).
+**Planned:** **LocalStack** (S3/SSM/IAM emulation) for AWS-dependent local work (19).
 
 ### Tier 1 — prod-like testing (local, before deploy)
 
@@ -345,7 +355,7 @@ Startup runs a zod schema over the environment (`ConfigModule.forRoot({ validate
 | **RabbitMQ** | **Rejected** for this product | Single-user personal tool (hourly cron, hundreds of rows/day); retry/delayed jobs/distributed lock are already covered by BullMQ. No multi-consumer or routing-exchange need. |
 | **Kafka** | **Rejected** for this product | No event-stream, replay, or multi-consumer requirement; adopting it would force an event-sourcing detour for a ledger that is fine as Postgres rows. |
 
-**Consider later only if a scale/replay need is proven** (e.g. multi-tenant fan-out, event replay, many independent consumers). Until then do not propose RabbitMQ/Kafka as an improvement; the queue is Redis + BullMQ (planned 05a).
+**Consider later only if a scale/replay need is proven** (e.g. multi-tenant fan-out, event replay, many independent consumers). Until then do not propose RabbitMQ/Kafka as an improvement; the queue is Redis + BullMQ (implemented 05a for `usage-sync`, extended in 12).
 
 ---
 
@@ -356,9 +366,10 @@ Startup runs a zod schema over the environment (`ConfigModule.forRoot({ validate
 - API never returns decrypted keys or raw JWT secrets. CORS locked to `PUBLIC_WEB_URL`.
 - **Env validation at bootstrap:** zod schema (`config/env.ts`) fails fast on missing/invalid vars; `JWT_SECRET` ≥ 32 chars and non-placeholder; `TELEGRAM_BOT_TOKEN` required (runtime empty-token workaround removed from `TelegramService`).
 - **Cookies:** `cg_token` is `httpOnly`, `SameSite=Lax`, `path=/`, `secure` in production; logout clears with identical attributes so the cookie is actually removed. Web auth responses carry `{ user }` only — never the JWT in JSON.
-- **Rate limiting:** `@nestjs/throttler` global default (120 req / 60 s per IP) + stricter per-route limits on `POST /auth/login` (5), `POST /auth/register` (10), `POST /telegram/auth` (10) — brute-force + argon2 memory-DoS protection; all limits configurable via `RATE_LIMIT_*` env. In-memory store (single instance; shared store deferred). `trust proxy` set from `TRUST_PROXY` so per-IP limits and secure cookies work behind Caddy.
+- **Rate limiting:** `@nestjs/throttler` global default (120 req / 60 s per IP) + stricter per-route limits on `POST /auth/login` (5), `POST /auth/register` (10), `POST /telegram/auth` (10) — brute-force + argon2 memory-DoS protection; all limits configurable via `RATE_LIMIT_*` env. Store is the shared **Redis** `RedisThrottlerStorage` (custom atomic Lua script; keys `costguard:throttle:*:*` / `*:block`). The app Redis client uses bounded `connectTimeout`/`commandTimeout` (2 s), `maxRetriesPerRequest: 1` and `enableOfflineQueue: false`, so throttling fails closed quickly when Redis is down; `/health` is `@SkipThrottle()` so readiness can report `redis: down` as 503. `trust proxy` set from `TRUST_PROXY` so per-IP limits and secure cookies work behind Caddy.
 - **HTTP hardening:** `helmet()` default security headers on all API responses (CSP etc. sent by the API origin, not the separate Angular app origin); `OriginGuard` CSRF check for state-changing requests (see Web auth); `/docs` disabled in production unless `SWAGGER_USER` + `SWAGGER_PASSWORD` are set (then HTTP Basic auth).
-- **Lifecycle & readiness:** `app.enableShutdownHooks()` + `DbShutdownService` closes the postgres.js pool on shutdown (graceful restarts; future cron jobs can hook `onApplicationShutdown`); `GET /api/v1/health` runs `SELECT 1` and returns 503 when the database is unavailable.
-- **Deferred (unchanged):** Redis/caching, JWT revocation/denylist, CSRF double-submit token (origin check + SameSite=Lax + CORS cover current web flow), pino/observability stack, Docker/k8s/deploy work.
-  - **Planned (2026-12-21 decision):** Redis + BullMQ (05a) also provides the shared rate-limit store; optional aggregate cache and optional JWT `jti` denylist ride on the same Redis instance (own thin slices, not yet implemented). pino/observability stays deferred; backups are covered by the planned S3 `pg_dump` (19).
+- **Lifecycle & readiness:** `app.enableShutdownHooks()` + `DbShutdownService` closes the postgres.js pool on shutdown. `RedisShutdownService` owns and closes **both** Redis connections — `REDIS_CLIENT` (app client) and `BULLMQ_REDIS_CLIENT` (BullMQ base connection) — via `quit()`, fallback `disconnect()`; BullMQ 6 treats a caller-supplied base ioredis connection as shared and does **not** close it. `GET /api/v1/health` (`@SkipThrottle()`) runs `SELECT 1` and Redis `PING` (2 s timeout) and returns 503 `{ status: 'error', database, redis, … }` if either the database or Redis is unavailable.
+- **Background jobs / Redis:** BullMQ 6 queue state and the distributed lock (`SET NX PX` 60 s + Lua compare-and-delete) live in Redis; job side effects stay idempotent in Postgres (`dedupe_hash`, `FOR UPDATE`, stale-fetch guard where `fetchStartedAt <= lastSyncedAt` skips and `lastSyncedAt` stores the fetch start). Scheduler registration fails fast within 5 s if Redis is unreachable at startup; job payload/cron env validation rejects malformed data (`UnrecoverableError`). `REDIS_URL` is validated (`redis://`/`rediss://`) and never logged; provider keys never appear in job data/logs (`deltaMicroUsd` only). The QA `phase2-jobs` suite asserts the real throttler Lua boundary (5×401 → 429 + `Retry-After-login` + block key) and lock skip/release via job return values and DB snapshots.
+- **Deferred (unchanged):** JWT revocation/denylist, CSRF double-submit token (origin check + SameSite=Lax + CORS cover current web flow), pino/observability stack, Docker/k8s/deploy work.
+  - **Planned (2026-12-21 decision):** optional aggregate cache and optional JWT `jti` denylist ride on the same Redis instance (own thin slices, not yet implemented); `budget-check`/`alert-delivery` queues + Telegram retry land in item 12. pino/observability stays deferred; backups are covered by the planned S3 `pg_dump` (19).
 - K8s secrets are placeholders; use Sealed Secrets / external secrets manager before any real deployment. **Planned (19):** in AWS prod, secrets come from SSM Parameter Store / Secrets Manager via compute role (no `.env` secrets).

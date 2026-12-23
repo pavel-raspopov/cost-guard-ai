@@ -43,7 +43,14 @@
 - `"type": "module"`, `module: "nodenext"`, relative imports include `.js` extension in TS source.
 - `nest build` output stays ESM; Docker runtime `node dist/main.js`. (NestJS 12 is ESM-first; do **not** add CJS interop hacks.)
 - Global pieces via `APP_*` tokens: `ZodValidationPipe`, `JwtAuthGuard`, `LoggingInterceptor`, `HttpExceptionFilter`.
-- Schedule: `SchedulerRegistry` + `@Cron` from `@nestjs/schedule` at module `src/modules/jobs`.
+
+## BullMQ 6 + ioredis (ESM) — `apps/api/src/modules/jobs/`, `common/redis/`
+
+- **Job Schedulers (v6):** `queue.upsertJobScheduler(id, { pattern }, { name, data, opts })` registers a cron-driven job idempotently (used on boot by `UsageSyncScheduler`: `usage-sync-cron` → `fan-out` on `usage-sync`). Inspect with `queue.getJobSchedulers()` (each entry has `key`, `name`, `pattern`, `template: { data, opts }`), remove with `queue.removeJobScheduler(id)`. The v5 `repeat` option was removed — do not use it. Cron patterns accept **5 fields** or **6 fields** (optional leading seconds).
+- **Native ESM connection:** BullMQ 6 does not bundle ioredis; its default connection loader uses `require`, which fails in this ESM API. Always pass an **existing `ioredis` instance** created with `maxRetriesPerRequest: null` (`import { Redis } from 'ioredis'`) in `BullModule.forRootAsync` `{ connection }` — here the shared `BULLMQ_REDIS_CLIENT` provider (`connectTimeout: 3_000`, `maxRetriesPerRequest: null`). Never pass plain `{ host, port }` / `{ url }` options to BullMQ here.
+- **Workers:** `@Processor(QUEUE)` class extending `WorkerHost` (`@nestjs/bullmq@12`) implements `process(job)`; inject queues with `@InjectQueue(name)`. Throw `UnrecoverableError` from `bullmq` for permanent failures (skip retry/backoff), rethrow other errors for BullMQ exponential retry (delayed job). `@nestjs/bullmq` closes its queue/worker wrappers on shutdown, but BullMQ 6 treats a caller-supplied base ioredis connection as **shared** and does **not** close it — we own and close both `REDIS_CLIENT` and `BULLMQ_REDIS_CLIENT` in `RedisShutdownService` (`quit()` → fallback `disconnect()`).
+- **Scheduler startup:** `UsageSyncScheduler.onApplicationBootstrap` races `upsertJobScheduler` against a **5 s timeout** (fail-fast): if Redis is unreachable at boot the API exits with a clear timeout/registration error instead of running degraded.
+- **App Redis client:** a separate shared ioredis client (`REDIS_CLIENT`) with bounded timeouts/retries (`connectTimeout: 2_000`, `commandTimeout: 2_000`, `maxRetriesPerRequest: 1`, `enableOfflineQueue: false`) backs the lock (`SET key token PX ttl NX` + Lua compare-and-delete), the throttler storage and `/health`; offline queue disabled means throttling fails closed quickly when Redis is down, and `/health` races `PING` with a 2 s timeout → 503. Closed by `RedisShutdownService` (`quit()` → fallback `disconnect()`). URL scheme validated at startup (`redis://` or `rediss://`).
 
 ## OpenRouter API (verified)
 

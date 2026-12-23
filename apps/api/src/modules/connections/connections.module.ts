@@ -10,5 +10,6 @@ import { OpenRouterClient } from './openrouter.client.js';
   imports: [DbModule, AuthModule],
   controllers: [ConnectionsController],
   providers: [ConnectionsService, ApiKeyCipher, OpenRouterClient],
+  exports: [ConnectionsService],
 })
 export class ConnectionsModule {}

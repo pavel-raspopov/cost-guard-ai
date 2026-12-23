@@ -13,8 +13,9 @@ import {
 } from './connections.service.js';
 
 beforeEach(() => {
-  // Keep test output pristine: the reset case intentionally logs a warning.
+  // Keep test output pristine: the reset/stale cases intentionally log.
   vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+  vi.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
 });
 
 const USER_ID = '3f7b0a44-7a4f-4b62-9c53-9e6f1c9d2a01';
@@ -242,74 +243,214 @@ describe('ConnectionsService.sync', () => {
     );
   });
 
-  it('inserts exactly the positive delta and updates snapshot + lastSyncedAt', async () => {
-    const row = makeRow({ lastSnapshotUsage: '10.000000' });
-    const { service, cipher, client, inserted } = makeHarness({
-      findFirst: row,
-      locked: row,
-      updated: row,
-    });
-    client.getKeyUsage.mockResolvedValueOnce({
-      snapshotMicroUsd: 12_500_000,
-      rawUsage: '12.500000',
-    });
+  it('inserts exactly the positive delta and uses the fetch start time for lastSyncedAt', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-12-23T12:00:00.000Z'));
+      const row = makeRow({ lastSnapshotUsage: '10.000000' });
+      const { service, cipher, client, inserted } = makeHarness({
+        findFirst: row,
+        locked: row,
+        updated: row,
+      });
+      client.getKeyUsage.mockImplementationOnce(async () => {
+        vi.setSystemTime(new Date('2026-12-23T12:00:05.000Z'));
+        return {
+          snapshotMicroUsd: 12_500_000,
+          rawUsage: '12.500000',
+        };
+      });
 
-    const result = await service.sync(USER_ID, CONNECTION_ID);
+      const result = await service.sync(USER_ID, CONNECTION_ID);
 
-    expect(cipher.decrypt).toHaveBeenCalledWith(ENCRYPTED_KEY);
-    expect(client.getKeyUsage).toHaveBeenCalledWith(PLAINTEXT_KEY);
-    expect(result.synced).toBe(true);
-    expect(result.deltaMicroUsd).toBe(2_500_000);
-    expect(inserted).toHaveLength(1);
-    const usage = inserted[0]!.values;
-    expect(usage.costUsd).toBe('2.500000');
-    expect(usage.source).toBe('api_sync');
-    expect(usage.dedupeHash).toBe(
-      buildDedupeHash(
-        CONNECTION_ID,
+      expect(cipher.decrypt).toHaveBeenCalledWith(ENCRYPTED_KEY);
+      expect(client.getKeyUsage).toHaveBeenCalledWith(PLAINTEXT_KEY);
+      expect(result.synced).toBe(true);
+      expect(result.deltaMicroUsd).toBe(2_500_000);
+      expect(inserted).toHaveLength(1);
+      const usage = inserted[0]!.values;
+      expect(usage.costUsd).toBe('2.500000');
+      expect(usage.source).toBe('api_sync');
+      expect(usage.dedupeHash).toBe(
+        buildDedupeHash(
+          CONNECTION_ID,
+          (usage.occurredAt as Date).toISOString(),
+          '2.500000',
+        ),
+      );
+      expect((usage.occurredAt as Date).toISOString()).toBe(
+        '2026-12-23T12:00:05.000Z',
+      );
+      expect(result.connection.lastSnapshotUsageMicroUsd).toBe(12_500_000);
+      expect(result.connection.lastSyncedAt).toBe('2026-12-23T12:00:00.000Z');
+      expect(result.connection.lastSyncedAt).not.toBe(
         (usage.occurredAt as Date).toISOString(),
-        '2.500000',
-      ),
-    );
-    expect(result.connection.lastSnapshotUsageMicroUsd).toBe(12_500_000);
-    expect(result.connection.lastSyncedAt).toBe(
-      (usage.occurredAt as Date).toISOString(),
-    );
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('skips the transaction when usage is unchanged but refreshes lastSyncedAt', async () => {
-    const row = makeRow({ lastSnapshotUsage: '10.000000' });
-    const { service, client, inserted } = makeHarness({
-      findFirst: row,
-      locked: row,
-      updated: row,
-    });
-    client.getKeyUsage.mockResolvedValueOnce({
-      snapshotMicroUsd: 10_000_000,
-      rawUsage: '10.000000',
-    });
-    const result = await service.sync(USER_ID, CONNECTION_ID);
-    expect(inserted).toHaveLength(0);
-    expect(result.synced).toBe(false);
-    expect(result.deltaMicroUsd).toBe(0);
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-12-23T12:00:00.000Z'));
+      const row = makeRow({ lastSnapshotUsage: '10.000000' });
+      const { service, client, inserted } = makeHarness({
+        findFirst: row,
+        locked: row,
+        updated: row,
+      });
+      client.getKeyUsage.mockResolvedValueOnce({
+        snapshotMicroUsd: 10_000_000,
+        rawUsage: '10.000000',
+      });
+      const result = await service.sync(USER_ID, CONNECTION_ID);
+      expect(inserted).toHaveLength(0);
+      expect(result.synced).toBe(false);
+      expect(result.deltaMicroUsd).toBe(0);
+      expect(result.connection.lastSyncedAt).toBe('2026-12-23T12:00:00.000Z');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it('treats a lower snapshot as a reset: no negative transaction, snapshot updated', async () => {
-    const row = makeRow({ lastSnapshotUsage: '10.000000' });
-    const { service, client, inserted } = makeHarness({
-      findFirst: row,
-      locked: row,
-      updated: row,
-    });
-    client.getKeyUsage.mockResolvedValueOnce({
-      snapshotMicroUsd: 1_000_000,
-      rawUsage: '1.000000',
-    });
-    const result = await service.sync(USER_ID, CONNECTION_ID);
-    expect(inserted).toHaveLength(0);
-    expect(result.synced).toBe(false);
-    expect(result.deltaMicroUsd).toBe(0);
-    expect(result.connection.lastSnapshotUsageMicroUsd).toBe(1_000_000);
+  it('treats a lower snapshot as a reset when the fetch started after the stored snapshot', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-12-23T12:00:00.000Z'));
+      const row = makeRow({ lastSnapshotUsage: '10.000000' });
+      const { service, client, inserted } = makeHarness({
+        findFirst: row,
+        locked: row,
+        updated: row,
+      });
+      client.getKeyUsage.mockResolvedValueOnce({
+        snapshotMicroUsd: 1_000_000,
+        rawUsage: '1.000000',
+      });
+      const result = await service.sync(USER_ID, CONNECTION_ID);
+      expect(inserted).toHaveLength(0);
+      expect(result.synced).toBe(false);
+      expect(result.deltaMicroUsd).toBe(0);
+      expect(result.connection.lastSnapshotUsageMicroUsd).toBe(1_000_000);
+      expect(result.connection.lastSyncedAt).toBe('2026-12-23T12:00:00.000Z');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('ignores a stale fetch that started before the committed snapshot (no insert, no update)', async () => {
+    vi.useFakeTimers();
+    try {
+      let state = makeRow({
+        lastSnapshotUsage: '10.000000',
+        lastSyncedAt: new Date('2026-12-23T11:00:00.000Z'),
+      });
+      const inserted: Array<Record<string, unknown>> = [];
+      const updateSets: Array<Record<string, unknown>> = [];
+
+      const tx = {
+        select: vi.fn(() => ({
+          from: vi.fn(() => ({
+            where: vi.fn(() => ({
+              for: vi.fn(async () => [state]),
+            })),
+          })),
+        })),
+        insert: vi.fn(() => ({
+          values: vi.fn((values: Record<string, unknown>) => {
+            inserted.push(values);
+            return { onConflictDoNothing: vi.fn(async () => undefined) };
+          }),
+        })),
+        update: vi.fn(() => ({
+          set: vi.fn((values: Record<string, unknown>) => {
+            updateSets.push(values);
+            return {
+              where: vi.fn(() => ({
+                returning: vi.fn(async () => {
+                  state = { ...state, ...(values as Partial<ProviderConnection>) };
+                  return [state];
+                }),
+              })),
+            };
+          }),
+        })),
+      };
+      const db = {
+        query: {
+          providerConnections: {
+            findFirst: vi.fn(async () => state),
+            findMany: vi.fn(async () => []),
+          },
+        },
+        transaction: vi.fn(async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx)),
+      };
+      const cipher = {
+        decrypt: vi.fn(() => PLAINTEXT_KEY),
+        encrypt: vi.fn(() => ENCRYPTED_KEY),
+      };
+      let resolveFetchA!: (value: {
+        snapshotMicroUsd: number;
+        rawUsage: string;
+      }) => void;
+      const deferredA = new Promise<{
+        snapshotMicroUsd: number;
+        rawUsage: string;
+      }>((resolve) => {
+        resolveFetchA = resolve;
+      });
+      const client = {
+        getKeyUsage: vi
+          .fn()
+          .mockImplementationOnce(() => deferredA)
+          .mockResolvedValueOnce({
+            snapshotMicroUsd: 16_000_000,
+            rawUsage: '16.000000',
+          }),
+      };
+      const service = new ConnectionsService(
+        db as never,
+        cipher as never,
+        client as never,
+      );
+
+      // Sync A starts at t1 and blocks on the OpenRouter fetch.
+      vi.setSystemTime(new Date('2026-12-23T12:00:00.000Z'));
+      const syncA = service.sync(USER_ID, CONNECTION_ID);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(client.getKeyUsage).toHaveBeenCalledTimes(1);
+
+      // Sync B starts later at t2 and commits snapshot 16.
+      vi.setSystemTime(new Date('2026-12-23T12:00:10.000Z'));
+      const resultB = await service.sync(USER_ID, CONNECTION_ID);
+      expect(resultB.synced).toBe(true);
+      expect(resultB.deltaMicroUsd).toBe(6_000_000);
+      expect(inserted).toHaveLength(1);
+      expect(updateSets).toHaveLength(1);
+      expect(state.lastSnapshotUsage).toBe('16.000000');
+      expect(state.lastSyncedAt?.toISOString()).toBe(
+        '2026-12-23T12:00:10.000Z',
+      );
+
+      // Sync A resolves late with a snapshot that would regress 16 -> 14.
+      resolveFetchA({ snapshotMicroUsd: 14_000_000, rawUsage: '14.000000' });
+      const resultA = await syncA;
+
+      expect(resultA.synced).toBe(false);
+      expect(resultA.deltaMicroUsd).toBe(0);
+      expect(resultA.connection.lastSnapshotUsageMicroUsd).toBe(16_000_000);
+      expect(resultA.connection.lastSyncedAt).toBe(
+        '2026-12-23T12:00:10.000Z',
+      );
+      expect(inserted).toHaveLength(1);
+      expect(updateSets).toHaveLength(1);
+      expect(state.lastSnapshotUsage).toBe('16.000000');
+      expect(Logger.prototype.debug).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('rejects an inactive connection', async () => {
@@ -319,6 +460,25 @@ describe('ConnectionsService.sync', () => {
       BadRequestException,
     );
     expect(client.getKeyUsage).not.toHaveBeenCalled();
+  });
+});
+
+describe('ConnectionsService.listActiveSyncTargets', () => {
+  it('queries only active openrouter connections and maps id + userId', async () => {
+    const { service, findMany } = makeHarness({
+      findMany: [makeRow(), makeRow({ id: 'c2', userId: OTHER_USER_ID })],
+    });
+    const targets = await service.listActiveSyncTargets();
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        columns: { id: true, userId: true },
+        where: expect.anything(),
+      }),
+    );
+    expect(targets).toEqual([
+      { id: CONNECTION_ID, userId: USER_ID },
+      { id: 'c2', userId: OTHER_USER_ID },
+    ]);
   });
 });
 

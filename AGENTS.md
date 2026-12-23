@@ -58,7 +58,7 @@ Read in this exact order before any implementation:
 - If the same problem persists after one corrective prompt — stop immediately and run `/recover`.
 - Angular: zoneless + signals + new control flow only. NestJS: ESM + modular (DTO→service→repository). Drizzle: schema in `apps/api/src/db/schema.ts`, migrations via drizzle-kit.
 - Never commit `.env`, real API keys, or secrets. **Planned AWS delivery:** prod secrets (`JWT_SECRET`, `ENCRYPTION_KEY`, `TELEGRAM_BOT_TOKEN`) load from SSM Parameter Store / Secrets Manager via the compute role — no secrets in `.env` in prod; GitHub Actions → AWS uses OIDC federation (no static keys).
-- **Background jobs & GraphQL (planned 05a / 14a, decision 2026-12-21):** production scheduled work runs as idempotent **BullMQ** jobs on Redis (retry/backoff + distributed lock; state in Redis, not Postgres) — never in-process cron. **GraphQL** (`/api/v1/graphql`) is a **read-only BFF** with DataLoader + depth/complexity limits; auth, webhooks and all writes stay REST.
+- **Background jobs & GraphQL:** 05a Redis + BullMQ **usage-sync** jobs are implemented (BullMQ 6 Job Scheduler `usage-sync-cron` → `usage-sync` queue/worker, retry/backoff, delayed retries, distributed lock; state in Redis, not Postgres) — production scheduled work runs as idempotent **BullMQ** jobs on Redis, never in-process cron; remaining job work (`budget-check`/`alert-delivery` queues + Telegram retry) lands in **12**. **GraphQL** (`/api/v1/graphql`, planned **14a**) is a **read-only BFF** with DataLoader + depth/complexity limits; auth, webhooks and all writes stay REST.
 - **RabbitMQ and Kafka are rejected for this product** — never propose/install them without a proven scale/replay need. **Every new technology lands as its own feature commit** stating the problem and "why not simpler"; product phases come first, infra add-ons after.
 
 ## Available Skills
@@ -114,11 +114,11 @@ A personal AI-token & SaaS-subscription budget tracker: a live Angular dashboard
 | API      | NestJS 12 (ESM) + zod                                  | REST + WS + bot webhook (+ GraphQL read BFF — planned) |
 | DB       | PostgreSQL 17 + Drizzle ORM                            | Schema + migrations                                |
 | Telegram | @telegram-apps/sdk 3.x + grammY                        | Mini App + Bot                                     |
-| Jobs     | Redis + BullMQ (planned 05a)                           | job queue / retry / delayed / distributed lock     |
+| Jobs     | Redis + BullMQ (05a implemented for usage-sync)        | job queue / retry / delayed / distributed lock / shared rate-limit store |
 | Delivery | Docker (compose dev/prod) + k8s manifests + GH Actions | Local → prod-like → optional k3s                   |
 | Cloud    | AWS subset + Terraform + LocalStack (planned 18–19)    | S3 backups/CSV, SSM secrets, OIDC IAM, ECR images  |
 
-_(planned)_ = owner-approved tech additions recorded 2026-12-21, not implemented yet — see `context/architecture.md` and `context/build-plan.md` (05a, 14a, 19).
+_(planned)_ = owner-approved tech additions recorded 2026-12-21, not implemented yet — see `context/architecture.md` and `context/build-plan.md` (14a, 19; 05a Redis + BullMQ usage-sync is implemented, item 12 hardens budget-check/alert-delivery).
 
 ## Critical Rules
 
@@ -143,5 +143,5 @@ _(planned)_ = owner-approved tech additions recorded 2026-12-21, not implemented
 ## Important Notes
 
 - Personal/portfolio product: **no billing/plans** — do not introduce Stripe or pricing gates.
-- Compose (dev: PG only; prod: real images + Caddy) is the guaranteed path; k8s manifests are validated (kubeconform) and optionally run via k3d/k3s.
+- Compose (dev: PG + Redis; prod: real images + Caddy) is the guaranteed path; k8s manifests are validated (kubeconform) and optionally run via k3d/k3s.
 - Prefer official docs over training data (APIs change — see `library-docs.md`; use Context7 MCP or the `find-docs` skill for current API details).

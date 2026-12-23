@@ -14,3 +14,5 @@ allowBuilds:
 
 minimumReleaseAgeExclude:
   - '@nestjs/swagger@12.0.1'
+  - '@nestjs/bull-shared@12.1.0'
+  - '@nestjs/bullmq@12.1.0'

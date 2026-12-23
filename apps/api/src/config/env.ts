@@ -24,6 +24,42 @@ const optionalUrl = z.preprocess(
   z.string().url().optional(),
 );
 
+const cronExpressionWithDefault = (fallback: string) =>
+  z.preprocess(
+    (value) => {
+      if (typeof value !== 'string') return value;
+      const trimmed = value.trim();
+      return trimmed === '' ? undefined : trimmed;
+    },
+    z
+      .string()
+      .min(1, 'USAGE_SYNC_CRON must be a non-empty cron expression')
+      .refine(
+        (value) => {
+          const fields = value.split(/\s+/);
+          return fields.length === 5 || fields.length === 6;
+        },
+        'USAGE_SYNC_CRON must be a 5- or 6-field cron expression',
+      )
+      .default(fallback),
+  );
+
+const redisUrlSchema = z
+  .string()
+  .min(1, 'REDIS_URL is required')
+  .refine(
+    (value) => {
+      if (!/^rediss?:\/\//.test(value)) return false;
+      try {
+        new URL(value);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    'REDIS_URL must be a redis:// or rediss:// URL',
+  );
+
 const registrationEnabledSchema = z
   .preprocess(
     (value) => (typeof value === 'string' ? value.trim().toLowerCase() : value),
@@ -45,6 +81,7 @@ export const envSchema = z
       .string()
       .min(1, 'DATABASE_URL is required')
       .regex(/^postgres(ql)?:\/\//, 'DATABASE_URL must be a postgres:// connection string'),
+    REDIS_URL: redisUrlSchema,
     JWT_SECRET: z
       .string()
       .min(32, 'JWT_SECRET must be at least 32 characters')
@@ -83,14 +120,14 @@ export const envSchema = z
     TELEGRAM_BOT_USERNAME: optionalString,
     TELEGRAM_WEBHOOK_SECRET: optionalString,
     PUBLIC_API_URL: optionalUrl,
-    USAGE_SYNC_CRON: optionalString,
+    USAGE_SYNC_CRON: cronExpressionWithDefault('0 * * * *'),
     BUDGET_CHECK_CRON: optionalString,
 
     // Swagger /docs: public in dev/test; disabled in production unless both set.
     SWAGGER_USER: optionalString,
     SWAGGER_PASSWORD: optionalString,
 
-    // Rate limiting (in-memory per-IP counters).
+    // Rate limiting (shared Redis store per-IP counters).
     RATE_LIMIT_TTL_MS: envInt(60_000),
     RATE_LIMIT_GLOBAL_MAX: envInt(120),
     RATE_LIMIT_LOGIN_MAX: envInt(5),

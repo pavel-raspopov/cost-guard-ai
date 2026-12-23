@@ -26,6 +26,11 @@ import { OpenRouterClient } from './openrouter.client.js';
 
 const SUPPORTED_PROVIDER = 'openrouter';
 
+export interface SyncTarget {
+  id: string;
+  userId: string;
+}
+
 /** sha256(connectionId | occurredAt ISO | amount USD) — idempotent sync key. */
 export function buildDedupeHash(
   connectionId: string,
@@ -68,6 +73,18 @@ export class ConnectionsService {
       orderBy: (t, { asc }) => [asc(t.createdAt)],
     });
     return rows.map((row) => this.toConnection(row));
+  }
+
+  /** Active OpenRouter connections for the scheduled BullMQ sync fan-out. */
+  async listActiveSyncTargets(): Promise<SyncTarget[]> {
+    const rows = await this.db.query.providerConnections.findMany({
+      where: and(
+        eq(providerConnections.isActive, true),
+        eq(providerConnections.provider, SUPPORTED_PROVIDER),
+      ),
+      columns: { id: true, userId: true },
+    });
+    return rows.map((row) => ({ id: row.id, userId: row.userId }));
   }
 
   async create(
@@ -143,6 +160,7 @@ export class ConnectionsService {
     // HTTP fetch stays outside the DB transaction; the delta is recomputed
     // under a row lock so concurrent syncs cannot double-insert.
     const apiKey = this.cipher.decrypt(existing.encryptedApiKey);
+    const fetchStartedAt = new Date();
     const usage = await this.openRouter.getKeyUsage(apiKey);
 
     let resetDetected = false;
@@ -159,6 +177,19 @@ export class ConnectionsService {
         .for('update');
       if (!locked) {
         throw new NotFoundException('Connection not found');
+      }
+
+      // A fetch that started at or before the stored snapshot's capture time
+      // is stale: another sync already committed a newer snapshot. Never
+      // regress the snapshot or double-count the same usage.
+      if (
+        locked.lastSyncedAt !== null &&
+        fetchStartedAt.getTime() <= locked.lastSyncedAt.getTime()
+      ) {
+        this.logger.debug(
+          `Skipping stale OpenRouter usage fetch for connection ${connectionId} (fetch started ${fetchStartedAt.toISOString()}, stored snapshot ${locked.lastSyncedAt.toISOString()})`,
+        );
+        return { row: locked, deltaMicroUsd: 0 };
       }
 
       const now = new Date();
@@ -194,7 +225,7 @@ export class ConnectionsService {
         .update(providerConnections)
         .set({
           lastSnapshotUsage: usage.rawUsage,
-          lastSyncedAt: now,
+          lastSyncedAt: fetchStartedAt,
         })
         .where(eq(providerConnections.id, connectionId))
         .returning();

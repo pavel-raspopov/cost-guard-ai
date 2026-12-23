@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadDotEnv } from './lib/env.mjs';
 import { loadPuppeteer } from './lib/puppeteer.mjs';
+import { assertRedis, clearThrottleKeys } from './lib/redis.mjs';
 import { startOpenRouterStub } from './lib/openrouter-stub.mjs';
 import { startStaticServer } from './lib/static-server.mjs';
 
@@ -93,6 +94,10 @@ async function main() {
   await assertPortFree(`http://localhost:${WEB_PORT}/`, 'Web');
 
   buildIfNeeded();
+  assertRedis(root);
+  // QA shares the dev Redis throttler store; clear stale counters so a repeat
+  // run inside the 60s throttle window does not trip the login rate limit.
+  clearThrottleKeys(root);
 
   const apiLogPath = join(root, '.tmp', 'qa-api.log');
   mkdirSync(join(root, '.tmp'), { recursive: true });
@@ -108,6 +113,7 @@ async function main() {
     PORT: '3000',
     PUBLIC_WEB_URL: web.url,
     OPENROUTER_BASE_URL: stub.baseUrl,
+    USAGE_SYNC_CRON: '0 0 0 1 1 *',
   };
 
   const api = spawn(process.execPath, ['apps/api/dist/main.js'], {

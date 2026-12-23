@@ -10,6 +10,7 @@ import {
 const VALID_ENV = {
   NODE_ENV: 'development',
   DATABASE_URL: 'postgres://costguard:costguard@localhost:5433/costguard',
+  REDIS_URL: 'redis://localhost:6379',
   JWT_SECRET: 'a'.repeat(48),
   JWT_EXPIRES_IN: '7d',
   PUBLIC_WEB_URL: 'http://localhost:4200',
@@ -90,6 +91,42 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...VALID_ENV, ENCRYPTION_KEY: 'ab'.repeat(31) })).toThrow(
       /ENCRYPTION_KEY/,
     );
+  });
+
+  it('requires a redis:// or rediss:// REDIS_URL', () => {
+    expect(() => validateEnv({ ...VALID_ENV, REDIS_URL: undefined })).toThrow(/REDIS_URL/);
+    expect(() => validateEnv({ ...VALID_ENV, REDIS_URL: 'http://localhost:6379' })).toThrow(
+      /REDIS_URL/,
+    );
+    expect(() => validateEnv({ ...VALID_ENV, REDIS_URL: 'not-a-url' })).toThrow(/REDIS_URL/);
+    expect(validateEnv({ ...VALID_ENV, REDIS_URL: 'rediss://redis.example:6380' }).REDIS_URL).toBe(
+      'rediss://redis.example:6380',
+    );
+  });
+
+  it('defaults USAGE_SYNC_CRON to hourly and accepts overrides', () => {
+    expect(validateEnv(VALID_ENV).USAGE_SYNC_CRON).toBe('0 * * * *');
+    expect(validateEnv({ ...VALID_ENV, USAGE_SYNC_CRON: '' }).USAGE_SYNC_CRON).toBe(
+      '0 * * * *',
+    );
+    expect(validateEnv({ ...VALID_ENV, USAGE_SYNC_CRON: '*/5 * * * *' }).USAGE_SYNC_CRON).toBe(
+      '*/5 * * * *',
+    );
+    expect(
+      validateEnv({ ...VALID_ENV, USAGE_SYNC_CRON: '0 */5 * * * *' }).USAGE_SYNC_CRON,
+    ).toBe('0 */5 * * * *');
+  });
+
+  it('rejects a malformed USAGE_SYNC_CRON pattern', () => {
+    expect(() =>
+      validateEnv({ ...VALID_ENV, USAGE_SYNC_CRON: 'not a cron' }),
+    ).toThrow(/USAGE_SYNC_CRON/);
+    expect(() =>
+      validateEnv({ ...VALID_ENV, USAGE_SYNC_CRON: '* * * *' }),
+    ).toThrow(/USAGE_SYNC_CRON/);
+    expect(() =>
+      validateEnv({ ...VALID_ENV, USAGE_SYNC_CRON: '* * * * * * *' }),
+    ).toThrow(/USAGE_SYNC_CRON/);
   });
 
   it('requires ENCRYPTION_KEY in production', () => {

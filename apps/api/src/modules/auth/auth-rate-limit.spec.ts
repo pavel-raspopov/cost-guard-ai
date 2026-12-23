@@ -5,6 +5,8 @@ import { Test } from '@nestjs/testing';
 import {
   ThrottlerGuard,
   ThrottlerModule,
+  ThrottlerStorageService,
+  type ThrottlerModuleOptions,
   type ThrottlerOptions,
 } from '@nestjs/throttler';
 import request from 'supertest';
@@ -21,6 +23,13 @@ const SESSION_USER = {
   timezone: 'UTC',
 };
 
+function throttlersOf(options: ThrottlerModuleOptions): ThrottlerOptions[] {
+  if (Array.isArray(options)) {
+    throw new Error('expected object-form throttler options');
+  }
+  return options.throttlers;
+}
+
 async function createApp(configValues: Record<string, unknown>) {
   const authService = {
     register: vi.fn(async () => SESSION_USER),
@@ -31,7 +40,9 @@ async function createApp(configValues: Record<string, unknown>) {
   const config = new ConfigService(configValues);
   const moduleRef = await Test.createTestingModule({
     imports: [
-      ThrottlerModule.forRoot(buildThrottlerOptions(config) as ThrottlerOptions[]),
+      ThrottlerModule.forRoot(
+        buildThrottlerOptions(config, new ThrottlerStorageService()),
+      ),
     ],
     controllers: [AuthController],
     providers: [
@@ -48,12 +59,10 @@ async function createApp(configValues: Record<string, unknown>) {
 
 describe('rate limiting on auth endpoints', () => {
   it('applies sane defaults and configurable env limits', () => {
-    const defaults = buildThrottlerOptions(new ConfigService({}));
+    const storage = new ThrottlerStorageService();
+    const defaults = buildThrottlerOptions(new ConfigService({}), storage);
     const byName = Object.fromEntries(
-      (defaults as Array<{ name: string; limit: number; ttl: number }>).map((t) => [
-        t.name,
-        t,
-      ]),
+      throttlersOf(defaults).map((t) => [t.name, t]),
     );
     expect(byName['default']?.limit).toBe(RATE_LIMIT_DEFAULTS.globalMax);
     expect(byName['login']?.limit).toBe(RATE_LIMIT_DEFAULTS.loginMax);
@@ -70,8 +79,11 @@ describe('rate limiting on auth endpoints', () => {
         RATE_LIMIT_REGISTER_MAX: '3',
         RATE_LIMIT_TELEGRAM_AUTH_MAX: '4',
       }),
-    ) as Array<{ name: string; limit: number; ttl: number }>;
-    const customByName = Object.fromEntries(custom.map((t) => [t.name, t]));
+      storage,
+    );
+    const customByName = Object.fromEntries(
+      throttlersOf(custom).map((t) => [t.name, t]),
+    );
     expect(customByName['login']).toMatchObject({ limit: 2, ttl: 1000 });
     expect(customByName['register']).toMatchObject({ limit: 3, ttl: 1000 });
     expect(customByName['telegram-auth']).toMatchObject({ limit: 4, ttl: 1000 });

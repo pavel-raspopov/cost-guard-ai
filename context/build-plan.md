@@ -45,10 +45,10 @@ Mirrors `context/project-brief.md`. Update `progress-tracker.md` after each item
 **UI:** settings card (add key, label, sync now, status).
 **Logic:** encrypt store; first sync via `GET /api/v1/key` (usage snapshot); schedules `USAGE_SYNC_CRON`.
 
-### 05a Async jobs (Redis + BullMQ) — PLANNED (owner decision 2026-12-21, not implemented)
+### 05a Async jobs (Redis + BullMQ) — done 2026-12-23
 
 **Visible before logic:** the "Sync now" button + sync status are already visible from 05; job proof is tests + a manual "Sync now" / log trace.
-**Logic:** add **Redis 7 + BullMQ**; `USAGE_SYNC_CRON` (and `BUDGET_CHECK_CRON`) become repeatable BullMQ jobs — `cron producer → queue → worker` with retry/backoff, delayed jobs and a distributed lock so multiple API replicas do not double-run jobs; introduced in **05a** and hardened in **12** (budget-check/alert jobs). Sync stays idempotent via `dedupe_hash`; queue state lives in Redis (no Postgres schema change). Redis also becomes the shared `@nestjs/throttler` rate-limit store. Separate commit with problem + "why not simpler" + README note; package changes land with that item, not in this docs-only plan.
+**Logic:** **Redis 7 + BullMQ 6** implemented: Redis 7 dev service in `infra/docker/compose.yml`, required `REDIS_URL`, and `USAGE_SYNC_CRON` (default `0 * * * *`) registered as a BullMQ 6 Job Scheduler (`usage-sync-cron`) → `usage-sync` queue → `fan-out` + `sync-connection` worker reusing the idempotent `ConnectionsService.sync`, with retry/backoff, delayed retries, `UnrecoverableError` for permanent failures and a Redis distributed lock per connection (no double-run across replicas). Sync stays idempotent via `dedupe_hash`; queue state lives in Redis (no Postgres schema change). Redis also becomes the shared `@nestjs/throttler` rate-limit store (custom Lua `RedisThrottlerStorage`) and `/health` checks DB + Redis. Manual "Sync now" remains synchronous. **05a ships only `usage-sync`:** `budget-check` / `alert-delivery` queues, `BUDGET_CHECK_CRON` and grammY alert-delivery retry land in **12** (hardened there; see 12 below). Separate commit with problem + "why not simpler" + README note.
 
 ### 06 Usage aggregation API
 
@@ -114,7 +114,7 @@ Mirrors `context/project-brief.md`. Update `progress-tracker.md` after each item
 ### 16 Containers
 
 **Logic:** multi-stage `Dockerfile.web` (nginx) + `Dockerfile.api`; `compose.prod.yml` with Caddy; hadolint clean.
-**Planned (2026-12-21):** add **Redis** (and a worker running the same API image in worker mode) to dev + prod compose.
+**Planned (2026-12-21; dev Redis landed in 05a):** add **Redis** to prod compose and a worker running the same API image in worker mode (dev compose already has Redis 7 from 05a).
 
 ### 17 Kubernetes manifests
 
@@ -140,7 +140,7 @@ Mirrors `context/project-brief.md`. Update `progress-tracker.md` after each item
 - [x] 03 Web shell
 - [x] 04 Telegram Mini App shell
 - [x] 05 Connections
-- [ ] 05a Async jobs (Redis + BullMQ) — planned
+- [x] 05a Async jobs (Redis + BullMQ) — `usage-sync` done; `budget-check`/`alert-delivery` hardening in 12
 - [ ] 06 Usage aggregation API
 - [ ] 07 Dashboard on real data
 - [ ] 08 Subscriptions API
