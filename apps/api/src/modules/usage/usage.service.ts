@@ -1,6 +1,7 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { and, count, eq, gte, lt } from 'drizzle-orm';
 import {
+  isValidIsoDate,
   microUsdToUsd,
   usdToMicroUsd,
   type CreateUsageEntryInput,
@@ -132,6 +133,9 @@ export class UsageService {
   ): Promise<UsageEntry> {
     if (input.source !== 'manual') {
       throw new BadRequestException('Manual entries must use source "manual"');
+    }
+    if (input.occurredAt && !isValidIsoDate(input.occurredAt)) {
+      throw new BadRequestException('occurredAt must be a valid YYYY-MM-DD date');
     }
     const costUsd = microUsdToUsd(usdToMicroUsd(input.costUsd));
     const occurredAt = input.occurredAt

@@ -164,7 +164,27 @@ export async function run({ root, apiUrl, webUrl, stub }) {
     const badRangeRes = await getWithCookie('/usage?from=2026-12-31&to=2026-12-01');
     await badRangeRes.text();
     assert.equal(badRangeRes.status, 400, 'from > to returns 400');
-    console.log('  ✓ GET /usage lists the manual entry, honors filters, rejects from > to');
+
+    const badCalendarRangeRes = await getWithCookie('/usage?from=2026-02-30&to=2026-03-01');
+    await badCalendarRangeRes.text();
+    assert.equal(badCalendarRangeRes.status, 400, 'impossible calendar date returns 400');
+
+    const badManualDateRes = await fetch(`${apiUrl}/usage`, {
+      method: 'POST',
+      headers: writeHeaders,
+      body: JSON.stringify({
+        provider: 'openai',
+        model: 'gpt-qa',
+        costUsd: '1.00',
+        occurredAt: '2026-02-30',
+      }),
+    });
+    await badManualDateRes.text();
+    assert.equal(badManualDateRes.status, 400, 'manual entry with impossible date returns 400');
+    assert.equal(countUserRows(), 1, 'rejected manual date inserts no row');
+    console.log(
+      '  ✓ GET /usage lists the manual entry, honors filters, rejects bad ranges/dates',
+    );
 
     // 4. Sync idempotency + aggregates (manual + initial $10 sync).
     stub.reset();

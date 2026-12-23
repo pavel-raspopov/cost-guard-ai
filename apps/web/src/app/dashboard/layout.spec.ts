@@ -38,6 +38,16 @@ describe('DashboardLayout', () => {
     expect(links).toEqual(['Overview', 'Usage', 'Subscriptions', 'Budgets', 'Settings']);
   });
 
+  it('renders a mobile bottom nav with all five sections (shown below sm)', async () => {
+    const fixture = TestBed.createComponent(DashboardLayout);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const nav = el.querySelector('nav[aria-label="Dashboard mobile"]')!;
+    expect(nav.className).toContain('sm:hidden');
+    expect(nav.querySelectorAll('a')).toHaveLength(5);
+    expect(nav.textContent).toContain('Subs');
+  });
+
   it('shows the signed-in user email and the empty alert ticker', async () => {
     const fixture = TestBed.createComponent(DashboardLayout);
     await fixture.whenStable();

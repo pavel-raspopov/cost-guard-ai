@@ -29,8 +29,8 @@
     "format:check": "prettier --check ."
   },
   "devDependencies": {
-    "impeccable": "^3.6.0",
-    "prettier": "^3.3.3",
-    "turbo": "^2.5.0"
+    "impeccable": "^3.6.1",
+    "prettier": "^3.10.3",
+    "turbo": "^2.11.17"
   }
 }

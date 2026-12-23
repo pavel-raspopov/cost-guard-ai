@@ -146,5 +146,6 @@ export async function run({ browser, root, apiUrl, webUrl, stub }) {
   } finally {
     await page.close();
     await context.close();
+    query(`delete from users where id = '${userId}'`);
   }
 }

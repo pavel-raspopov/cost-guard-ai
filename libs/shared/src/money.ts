@@ -18,7 +18,11 @@ export function usdToMicroUsd(usd: string | number): number {
   if (!match) throw new Error(`Invalid USD value: ${usd}`);
   const whole = BigInt(match[1] ?? '0');
   const frac = BigInt((match[2] ?? '').padEnd(6, '0') || '0');
-  return Number(whole * MICRO_USD_PER_USD + frac);
+  const value = whole * MICRO_USD_PER_USD + frac;
+  if (value > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new Error(`USD value exceeds safe micro-dollar range: ${usd}`);
+  }
+  return Number(value);
 }
 
 /** Convert integer µUSD to a USD decimal string (6 dp, exact). */

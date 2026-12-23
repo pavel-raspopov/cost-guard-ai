@@ -32,8 +32,9 @@ export class AuthService {
   }
 
   async register(input: RegisterInput): Promise<AuthSessionUser> {
+    const email = input.email.trim().toLowerCase();
     const existing = await this.db.query.users.findFirst({
-      where: eq(users.email, input.email),
+      where: eq(users.email, email),
     });
     if (existing) {
       throw new ConflictException('An account with this email already exists');
@@ -41,16 +42,34 @@ export class AuthService {
     const passwordHash = await argon2.hash(input.password, {
       type: argon2.argon2id,
     });
-    const [row] = await this.db
-      .insert(users)
-      .values({ email: input.email, passwordHash })
-      .returning();
+    let row: User | undefined;
+    try {
+      [row] = await this.db
+        .insert(users)
+        .values({ email, passwordHash })
+        .returning();
+    } catch (err) {
+      // Two concurrent registrations for the same email: the unique index wins.
+      if (
+        err &&
+        typeof err === 'object' &&
+        'code' in err &&
+        (err as { code?: unknown }).code === '23505'
+      ) {
+        throw new ConflictException('An account with this email already exists');
+      }
+      throw err;
+    }
+    if (!row) {
+      throw new Error('Failed to create user');
+    }
     return this.toSessionUser(row);
   }
 
   async validateUser(email: string, password: string): Promise<AuthSessionUser> {
+    const normalizedEmail = email.trim().toLowerCase();
     const row = await this.db.query.users.findFirst({
-      where: eq(users.email, email),
+      where: eq(users.email, normalizedEmail),
     });
     if (!row?.passwordHash) {
       // Same message for unknown email and missing password → no account enumeration.

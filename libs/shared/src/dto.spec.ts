@@ -29,6 +29,15 @@ describe('registerSchema', () => {
     expect(result.success).toBe(true);
   });
 
+  it('normalizes email case and surrounding whitespace', () => {
+    const result = registerSchema.safeParse({
+      email: '  Dev@Example.COM  ',
+      password: 'longenough1',
+    });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.email).toBe('dev@example.com');
+  });
+
   it('rejects an invalid email', () => {
     const result = registerSchema.safeParse({
       email: 'not-an-email',

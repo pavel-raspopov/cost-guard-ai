@@ -9,6 +9,7 @@ import { CgButton } from './cg-button';
     <button cg-button variant="secondary">Secondary</button>
     <button cg-button variant="ghost">Ghost</button>
     <button cg-button variant="primary" type="submit">Submit</button>
+    <button cg-button class="w-full">Wide</button>
   `,
 })
 class Host {}
@@ -43,5 +44,11 @@ describe('CgButton', () => {
   it('propagates an explicit type="submit" override', async () => {
     const btn = await buttonAt(3);
     expect(btn.getAttribute('type')).toBe('submit');
+  });
+
+  it('keeps consumer classes alongside variant classes', async () => {
+    const btn = await buttonAt(4);
+    expect(btn.className).toContain('w-full');
+    expect(btn.className).toContain('bg-accent');
   });
 });

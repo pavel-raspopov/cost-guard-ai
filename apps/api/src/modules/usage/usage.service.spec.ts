@@ -471,6 +471,15 @@ describe('UsageService.createManual', () => {
     }
   });
 
+  it('rejects impossible occurredAt calendar dates without inserting', async () => {
+    const { service, insert } = makeHarness();
+
+    await expect(
+      service.createManual(USER_ID, makeManualInput({ occurredAt: '2026-02-30' })),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(insert).not.toHaveBeenCalled();
+  });
+
   it('rejects non-manual sources with BadRequestException and does not insert', async () => {
     const { service, insert, inserted, userFindFirst } = makeHarness();
 

@@ -8,7 +8,7 @@ import {
   registerSchema,
   userResponseSchema,
 } from '@costguard/shared';
-import { catchError, firstValueFrom, map, of } from 'rxjs';
+import { catchError, firstValueFrom, map, of, throwError } from 'rxjs';
 
 /**
  * Base URL of the API. Overridable in tests; dev default matches the API port
@@ -33,14 +33,24 @@ export class AuthService {
   /** Currently authenticated user, or null. */
   readonly user = this.userSignal.asReadonly();
 
-  /** Fetch /auth/me; returns null (and clears the session) when unauthenticated. */
+  /**
+   * Fetch /auth/me; returns null only for a 401 (unauthenticated). Network,
+   * server and contract/parse errors propagate so callers do not mistake an
+   * outage or contract drift for a logged-out session.
+   */
   me(): Promise<AuthUser | null> {
     return firstValueFrom(
       this.http
         .get<unknown>(`${this.baseUrl}/auth/me`, { withCredentials: true })
         .pipe(
           map((raw) => authUserSchema.parse(raw)),
-          catchError(() => of(null)),
+          catchError((err: unknown) => {
+            const status =
+              err && typeof err === 'object' && 'status' in err
+                ? Number((err as { status?: unknown }).status)
+                : NaN;
+            return status === 401 ? of(null) : throwError(() => err);
+          }),
         ),
     ).then((user) => {
       this.userSignal.set(user);

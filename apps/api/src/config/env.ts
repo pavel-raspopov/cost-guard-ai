@@ -89,7 +89,10 @@ export const envSchema = z
         (value) => !value.trim().toLowerCase().startsWith('change-me'),
         'JWT_SECRET must not use the change-me placeholder from .env.example',
       ),
-    JWT_EXPIRES_IN: z.string().min(1).default('7d'),
+    JWT_EXPIRES_IN: z
+      .string()
+      .regex(/^[1-9]\d*[smhd]$/, 'JWT_EXPIRES_IN must be a duration like 7d, 12h, 30m, 45s')
+      .default('7d'),
     PUBLIC_WEB_URL: z.string().url('PUBLIC_WEB_URL must be a valid URL'),
     TRUST_PROXY: optionalString,
     REGISTRATION_ENABLED: registrationEnabledSchema,

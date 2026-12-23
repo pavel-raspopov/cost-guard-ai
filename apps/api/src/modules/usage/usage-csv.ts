@@ -25,7 +25,7 @@ const FORMULA_PREFIX = /^[=+\-@\t\r]/;
 function csvCell(value: string | number | null): string {
   if (value === null) return '';
   let text = String(value);
-  if (FORMULA_PREFIX.test(text)) text = `'${text}`;
+  if (FORMULA_PREFIX.test(text.trimStart())) text = `'${text}`;
   if (/[",\r\n]/.test(text)) text = `"${text.replace(/"/g, '""')}"`;
   return text;
 }

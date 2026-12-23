@@ -32,7 +32,7 @@ async function bootstrap() {
   );
 
   app.enableCors({
-    origin: config.get<string>('PUBLIC_WEB_URL'),
+    origin: new URL(config.getOrThrow<string>('PUBLIC_WEB_URL')).origin,
     credentials: true,
   });
 

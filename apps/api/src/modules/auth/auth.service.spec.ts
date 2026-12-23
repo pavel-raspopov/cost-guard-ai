@@ -64,6 +64,26 @@ describe('AuthService.register', () => {
       service.register({ email: EMAIL, password: 'longenough1' }),
     ).rejects.toBeInstanceOf(ConflictException);
   });
+
+  it('maps a concurrent unique-violation to ConflictException', async () => {
+    const returning = vi.fn(async () => {
+      throw Object.assign(new Error('duplicate key'), { code: '23505' });
+    });
+    const db = {
+      query: { users: { findFirst: vi.fn(async () => undefined) } },
+      insert: vi.fn(() => ({ values: vi.fn(() => ({ returning })) })),
+    };
+    const service = new AuthService(db as never, new JwtService({ secret: JWT_SECRET }));
+    await expect(
+      service.register({ email: EMAIL, password: 'longenough1' }),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('normalizes email case and whitespace before lookup/insert', async () => {
+    const { service, values } = makeService(undefined);
+    await service.register({ email: `  ${EMAIL.toUpperCase()}  `, password: 'longenough1' });
+    expect((values.mock.calls[0][0] as { email: string }).email).toBe(EMAIL);
+  });
 });
 
 describe('AuthService.validateUser', () => {

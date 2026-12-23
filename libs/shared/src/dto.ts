@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isValidIsoDate } from './dates.js';
 import {
   BILLING_CYCLES,
   BUDGET_PERIODS,
@@ -7,6 +8,7 @@ import {
   SUBSCRIPTION_CATEGORIES,
   USAGE_SOURCES,
 } from './enums.js';
+import { usdToMicroUsd } from './money.js';
 
 /**
  * Shared zod DTOs. The API validates with these (global ZodValidationPipe);
@@ -18,19 +20,26 @@ import {
 const usdString = z
   .string()
   .regex(/^\d+(\.\d{1,6})?$/, 'USD amount must be a positive decimal string (≤ 6 dp)')
-  .refine((v) => Number(v) >= 0, 'Amount must be ≥ 0');
+  .refine((v) => {
+    try {
+      usdToMicroUsd(v);
+      return true;
+    } catch {
+      return false;
+    }
+  }, 'Amount is too large');
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD');
+const isoDate = z.string().refine(isValidIsoDate, 'Expected YYYY-MM-DD');
 
 // ---- auth ----
 export const registerSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().toLowerCase().email(),
   password: z.string().min(8, 'password must be at least 8 characters'),
 });
 export type RegisterInput = z.infer<typeof registerSchema>;
 
 export const loginSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().toLowerCase().email(),
   password: z.string().min(1),
 });
 export type LoginInput = z.infer<typeof loginSchema>;
@@ -57,15 +66,15 @@ export const telegramAuthResponseSchema = z.object({
 export type TelegramAuthResponse = z.infer<typeof telegramAuthResponseSchema>;
 
 export const telegramAuthSchema = z.object({
-  initData: z.string().min(1),
+  initData: z.string().min(1).max(8192),
 });
 export type TelegramAuthInput = z.infer<typeof telegramAuthSchema>;
 
 // ---- provider connections ----
 export const createConnectionSchema = z.object({
   provider: z.enum(PROVIDERS),
-  label: z.string().min(1).max(60),
-  apiKey: z.string().min(1).max(300),
+  label: z.string().trim().min(1).max(60),
+  apiKey: z.string().trim().min(1).max(300),
 });
 export type CreateConnectionInput = z.infer<typeof createConnectionSchema>;
 

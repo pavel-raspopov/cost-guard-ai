@@ -105,6 +105,7 @@ describe('toUsageCsv', () => {
     const csv = toUsageCsv([
       row({ note: '=HYPERLINK("x","y"), "z"' }),
       row({ note: '\t=tab' }),
+      row({ note: '  =spaced' }),
     ]);
     const lines = csv.slice(HEADER_LINE.length + 2).split('\r\n');
     expect(lines[0]).toBe(
@@ -112,6 +113,9 @@ describe('toUsageCsv', () => {
     );
     expect(lines[1]).toBe(
       "2026-12-23T10:00:00.000Z,openai,gpt-4o,manual,100,50,1.250000,'\t=tab",
+    );
+    expect(lines[2]).toBe(
+      "2026-12-23T10:00:00.000Z,openai,gpt-4o,manual,100,50,1.250000,'  =spaced",
     );
   });
 

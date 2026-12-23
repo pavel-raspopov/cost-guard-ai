@@ -19,6 +19,7 @@ export interface HealthStatus {
   timestamp: string;
 }
 
+export const DB_PING_TIMEOUT_MS = 2_000;
 export const REDIS_PING_TIMEOUT_MS = 2_000;
 
 @Injectable()
@@ -28,20 +29,19 @@ export class AppService {
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
   ) {}
 
-  private async pingRedis(): Promise<void> {
+  private async withTimeout<T>(
+    promise: Promise<T>,
+    timeoutMs: number,
+    label: string,
+  ): Promise<T> {
     let timer: NodeJS.Timeout | undefined;
     try {
-      await Promise.race([
-        Promise.resolve(this.redis.ping()),
+      return await Promise.race([
+        promise,
         new Promise<never>((_, reject) => {
           timer = setTimeout(
-            () =>
-              reject(
-                new Error(
-                  `Redis ping timed out after ${REDIS_PING_TIMEOUT_MS}ms`,
-                ),
-              ),
-            REDIS_PING_TIMEOUT_MS,
+            () => reject(new Error(`${label} timed out after ${timeoutMs}ms`)),
+            timeoutMs,
           );
           timer.unref?.();
         }),
@@ -49,6 +49,22 @@ export class AppService {
     } finally {
       if (timer) clearTimeout(timer);
     }
+  }
+
+  private async pingDb(): Promise<void> {
+    await this.withTimeout(
+      Promise.resolve(this.db.execute(sql`select 1`)).then(() => undefined),
+      DB_PING_TIMEOUT_MS,
+      'Database ping',
+    );
+  }
+
+  private async pingRedis(): Promise<void> {
+    await this.withTimeout(
+      Promise.resolve(this.redis.ping()).then(() => undefined),
+      REDIS_PING_TIMEOUT_MS,
+      'Redis ping',
+    );
   }
 
   getInfo(): AppInfo {
@@ -67,7 +83,7 @@ export class AppService {
     let database: 'up' | 'down' = 'up';
     let redis: 'up' | 'down' = 'up';
     try {
-      await this.db.execute(sql`select 1`);
+      await this.pingDb();
     } catch {
       database = 'down';
     }

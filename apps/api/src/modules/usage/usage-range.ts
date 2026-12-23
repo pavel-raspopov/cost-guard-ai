@@ -1,4 +1,5 @@
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+import { isValidIsoDate } from '@costguard/shared';
+
 export const DEFAULT_RANGE_DAYS = 30;
 export const MAX_RANGE_DAYS = 366;
 export const DEFAULT_TIMEZONE = 'UTC';
@@ -83,8 +84,8 @@ export function resolveRange(
   const tz = resolveTimeZone(timeZone);
   const to = input.to ?? todayInTimeZone(now, tz);
   const from = input.from ?? addIsoDays(to, -(DEFAULT_RANGE_DAYS - 1));
-  if (!DATE_RE.test(from) || !DATE_RE.test(to)) {
-    throw new RangeError('Dates must be YYYY-MM-DD');
+  if (!isValidIsoDate(from) || !isValidIsoDate(to)) {
+    throw new RangeError('Dates must be valid YYYY-MM-DD calendar dates');
   }
   if (from > to) {
     throw new RangeError('`from` must be on or before `to`');

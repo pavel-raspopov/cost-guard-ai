@@ -100,6 +100,30 @@ export async function run({ browser, root, apiUrl, webUrl }) {
       '  ✓ Usage renders live stats/tables/chart/CSV link; 90d preset includes older spend',
     );
 
+    // Mobile floor (375px): bottom nav visible and no horizontal overflow on live pages.
+    await page.setViewport({ width: 375, height: 812 });
+    for (const path of ['/dashboard', '/dashboard/usage', '/dashboard/settings']) {
+      await page.goto(`${webUrl}${path}`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(
+        () => (document.body.textContent ?? '').length > 20,
+      );
+      const layout = await page.evaluate(() => {
+        const nav = document.querySelector('nav[aria-label="Dashboard mobile"]');
+        const rect = nav?.getBoundingClientRect();
+        return {
+          scrollWidth: document.documentElement.scrollWidth,
+          innerWidth: window.innerWidth,
+          navVisible: Boolean(rect && rect.width > 0 && rect.height > 0),
+        };
+      });
+      assert.ok(
+        layout.scrollWidth <= layout.innerWidth,
+        `${path} has horizontal overflow at 375px (${layout.scrollWidth} > ${layout.innerWidth})`,
+      );
+      assert.equal(layout.navVisible, true, `${path} shows the mobile bottom nav at 375px`);
+    }
+    console.log('  ✓ mobile 375px: bottom nav visible, no horizontal overflow on live pages');
+
     // Unhappy path: authenticated session can still get API error state via forced 500? Skip here; component spec covers it.
     sweep.assertClean();
     console.log('  ✓ console clean');

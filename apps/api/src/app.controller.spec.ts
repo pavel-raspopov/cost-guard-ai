@@ -60,6 +60,24 @@ describe('AppController', () => {
       );
     });
 
+    it('returns 503 quickly when the database ping hangs past the timeout', async () => {
+      vi.useFakeTimers();
+      try {
+        execute.mockImplementationOnce(() => new Promise(() => undefined));
+        const health = appController.getHealth();
+        const captured = health.catch((err: unknown) => err);
+        await vi.advanceTimersByTimeAsync(2_000);
+        const err = await captured;
+        expect(err).toBeInstanceOf(ServiceUnavailableException);
+        expect((err as ServiceUnavailableException).getResponse()).toMatchObject({
+          status: 'error',
+          database: 'down',
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('returns 503 quickly when the Redis ping hangs past the timeout', async () => {
       vi.useFakeTimers();
       try {

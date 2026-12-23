@@ -15,28 +15,28 @@
     "lint": "oxlint src/"
   },
   "dependencies": {
-    "@angular/common": "^22.1.0",
-    "@angular/compiler": "^22.1.0",
-    "@angular/core": "^22.1.0",
-    "@angular/forms": "^22.1.0",
-    "@angular/platform-browser": "^22.1.0",
-    "@angular/router": "^22.1.0",
+    "@angular/common": "^22.3.4",
+    "@angular/compiler": "^22.3.4",
+    "@angular/core": "^22.3.4",
+    "@angular/forms": "^22.3.4",
+    "@angular/platform-browser": "^22.3.4",
+    "@angular/router": "^22.3.4",
     "@costguard/shared": "workspace:*",
-    "@telegram-apps/sdk": "^3.11.0",
-    "rxjs": "~7.8.0",
-    "tslib": "^2.3.0"
+    "@telegram-apps/sdk": "^3.11.8",
+    "rxjs": "~7.8.2",
+    "tslib": "^2.9.1"
   },
   "devDependencies": {
-    "@angular/build": "^22.1.6",
-    "@angular/cli": "^22.1.6",
-    "@angular/compiler-cli": "^22.1.0",
-    "@tailwindcss/postcss": "^4.3.0",
-    "jsdom": "^28.0.0",
-    "oxlint": "^1.58.0",
-    "postcss": "^8.4.0",
-    "prettier": "^3.8.1",
-    "tailwindcss": "^4.3.0",
-    "typescript": "~6.0.2",
-    "vitest": "^4.0.8"
+    "@angular/build": "^22.3.2",
+    "@angular/cli": "^22.3.2",
+    "@angular/compiler-cli": "^22.3.4",
+    "@tailwindcss/postcss": "^4.3.5",
+    "jsdom": "^28.1.0",
+    "oxlint": "^1.99.0",
+    "postcss": "^8.5.35",
+    "prettier": "^3.10.3",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~6.0.3",
+    "vitest": "^4.1.12"
   }
 }

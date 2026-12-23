@@ -4,11 +4,17 @@ import { AuthService } from '../auth/auth.service';
 import { CgAlertTicker, type AlertTickerItem } from '../shared';
 
 const NAV = [
-  { path: '/dashboard', label: 'Overview', icon: '◱', exact: true },
-  { path: '/dashboard/usage', label: 'Usage', icon: '≣', exact: false },
-  { path: '/dashboard/subscriptions', label: 'Subscriptions', icon: '⧉', exact: false },
-  { path: '/dashboard/budgets', label: 'Budgets', icon: '◎', exact: false },
-  { path: '/dashboard/settings', label: 'Settings', icon: '⚙', exact: false },
+  { path: '/dashboard', label: 'Overview', short: 'Overview', icon: '◱', exact: true },
+  { path: '/dashboard/usage', label: 'Usage', short: 'Usage', icon: '≣', exact: false },
+  {
+    path: '/dashboard/subscriptions',
+    label: 'Subscriptions',
+    short: 'Subs',
+    icon: '⧉',
+    exact: false,
+  },
+  { path: '/dashboard/budgets', label: 'Budgets', short: 'Budgets', icon: '◎', exact: false },
+  { path: '/dashboard/settings', label: 'Settings', short: 'Settings', icon: '⚙', exact: false },
 ];
 
 /** Dashboard shell: sidebar nav + top bar (alert ticker, user, sign-out). */
@@ -56,6 +62,24 @@ const NAV = [
         <main class="mx-auto w-full max-w-[1200px] flex-1 px-5 py-8">
           <router-outlet />
         </main>
+
+        <nav
+          class="sticky bottom-0 flex border-t border-border bg-surface sm:hidden"
+          aria-label="Dashboard mobile"
+        >
+          @for (item of nav; track item.path) {
+            <a
+              [routerLink]="item.path"
+              routerLinkActive="text-accent"
+              [routerLinkActiveOptions]="{ exact: item.exact }"
+              [attr.aria-label]="item.label"
+              class="flex min-w-0 flex-1 flex-col items-center gap-0.5 px-1 py-2 text-xs leading-tight text-ink-3 transition-colors hover:text-ink"
+            >
+              <span class="text-base" aria-hidden="true">{{ item.icon }}</span>
+              <span class="w-full truncate text-center">{{ item.short }}</span>
+            </a>
+          }
+        </nav>
       </div>
     </div>
   `,

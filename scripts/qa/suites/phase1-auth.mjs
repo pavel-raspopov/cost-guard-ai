@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { fillInput, loginThroughUi, registerQaUser } from '../lib/auth-flow.mjs';
 import { attachConsoleSweep } from '../lib/console-sweep.mjs';
+import { sql } from '../lib/psql.mjs';
 
 export const name = 'phase1-auth';
 
-export async function run({ browser, apiUrl, webUrl }) {
-  const { email, password } = await registerQaUser(apiUrl, webUrl);
+export async function run({ browser, root, apiUrl, webUrl }) {
+  const { userId, email, password } = await registerQaUser(apiUrl, webUrl);
   const context = await browser.createBrowserContext();
   const page = await context.newPage();
   page.setDefaultTimeout(15_000);
@@ -78,5 +79,6 @@ export async function run({ browser, apiUrl, webUrl }) {
   } finally {
     await page.close();
     await context.close();
+    sql(root, `delete from users where id = '${userId}'`);
   }
 }

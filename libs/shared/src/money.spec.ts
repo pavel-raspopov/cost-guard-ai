@@ -29,6 +29,12 @@ describe('usdToMicroUsd', () => {
     expect(() => usdToMicroUsd('1.2345678')).toThrow();
     expect(() => usdToMicroUsd('-1')).toThrow();
   });
+
+  it('rejects values beyond the safe micro-dollar range', () => {
+    expect(() => usdToMicroUsd('999999999999999999999')).toThrow(
+      /safe micro-dollar range/,
+    );
+  });
 });
 
 describe('microUsdToUsd', () => {

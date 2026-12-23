@@ -55,6 +55,15 @@ describe('validateEnv', () => {
     ).toThrow(/at least 32 characters/);
   });
 
+  it('rejects a malformed JWT_EXPIRES_IN', () => {
+    expect(() => validateEnv({ ...VALID_ENV, JWT_EXPIRES_IN: 'banana' })).toThrow(
+      /JWT_EXPIRES_IN/,
+    );
+    expect(() => validateEnv({ ...VALID_ENV, JWT_EXPIRES_IN: '0d' })).toThrow(
+      /JWT_EXPIRES_IN/,
+    );
+  });
+
   it('rejects the change-me placeholder JWT_SECRET', () => {
     expect(() =>
       validateEnv({

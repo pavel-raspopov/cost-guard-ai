@@ -12,8 +12,14 @@ export const authGuard: CanActivateFn = async (_route, state) => {
 
   if (auth.user()) return true;
 
-  const user = await auth.me();
-  if (user) return true;
+  try {
+    const user = await auth.me();
+    if (user) return true;
+  } catch {
+    return router.createUrlTree(['/login'], {
+      queryParams: { returnUrl: state.url, error: 'unavailable' },
+    });
+  }
 
   return router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
 };

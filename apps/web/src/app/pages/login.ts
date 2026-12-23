@@ -75,7 +75,11 @@ export class LoginPage {
 
   readonly email = signal('');
   readonly password = signal('');
-  readonly error = signal<string | null>(null);
+  readonly error = signal<string | null>(
+    this.route.snapshot.queryParamMap.get('error') === 'unavailable'
+      ? 'Could not verify your session. Check your connection and sign in again.'
+      : null,
+  );
   readonly busy = signal(false);
 
   async submit(event: Event): Promise<void> {

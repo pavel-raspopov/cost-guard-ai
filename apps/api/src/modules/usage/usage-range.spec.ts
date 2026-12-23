@@ -128,6 +128,11 @@ describe('resolveRange', () => {
     expect(() => resolveRange({ to: '2026-12-1' }, 'UTC', now)).toThrow(RangeError);
   });
 
+  it('throws RangeError for impossible calendar dates', () => {
+    expect(() => resolveRange({ from: '2026-02-30' }, 'UTC', now)).toThrow(RangeError);
+    expect(() => resolveRange({ to: '2026-13-01' }, 'UTC', now)).toThrow(RangeError);
+  });
+
   it('allows exactly MAX_RANGE_DAYS and rejects one day more', () => {
     const max = resolveRange({ from: '2026-01-01', to: '2027-01-01' }, 'UTC', now);
     expect(max.from).toBe('2026-01-01');

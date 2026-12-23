@@ -13,7 +13,10 @@ import { TODAY_MOCKS, type TodayMockData } from '../mocks';
       <cg-card>
         <div class="flex items-center justify-between">
           <p class="text-xs font-medium uppercase tracking-widest text-ink-3">Today</p>
-          <cg-badge [tone]="monthPct() >= 100 ? 'danger' : monthPct() >= 80 ? 'warn' : 'accent'">
+          <cg-badge
+            class="num"
+            [tone]="monthPct() >= 100 ? 'danger' : monthPct() >= 80 ? 'warn' : 'accent'"
+          >
             {{ statusLabel() }}
           </cg-badge>
         </div>

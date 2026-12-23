@@ -47,6 +47,23 @@ describe('AuthService', () => {
     expect(service.user()).toBeNull();
   });
 
+  it('me() surfaces unexpected errors instead of treating them as logged out', async () => {
+    const service = TestBed.inject(AuthService);
+    const promise = service.me();
+    http
+      .expectOne(meUrl)
+      .flush({ message: 'Database unavailable' }, { status: 500, statusText: 'Server Error' });
+    await expect(promise).rejects.toMatchObject({ status: 500 });
+    expect(service.user()).toBeNull();
+  });
+
+  it('me() surfaces contract drift (invalid payload) instead of returning null', async () => {
+    const service = TestBed.inject(AuthService);
+    const promise = service.me();
+    http.expectOne(meUrl).flush({ id: 'not-a-uuid' });
+    await expect(promise).rejects.toThrow();
+  });
+
   it('login() posts validated credentials and parses the user response (cookie carries the JWT)', async () => {
     const service = TestBed.inject(AuthService);
     const promise = service.login(testEmail, 'hunter22');
