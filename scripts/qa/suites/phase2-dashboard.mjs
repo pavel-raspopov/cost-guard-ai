@@ -60,7 +60,7 @@ export async function run({ browser, root, apiUrl, webUrl }) {
     assert.equal(
       await postUsage({
         provider: 'anthropic',
-        model: 'claude-qa',
+        model: 'claude-qa-sonnet-4.5-long-model-name',
         costUsd: '2.50',
         occurredAt: today,
       }),
@@ -100,7 +100,8 @@ export async function run({ browser, root, apiUrl, webUrl }) {
       '  ✓ Usage renders live stats/tables/chart/CSV link; 90d preset includes older spend',
     );
 
-    // Mobile floor (375px): bottom nav visible and no horizontal overflow on live pages.
+    // Mobile floor (375px): fixed bottom nav stays visible after scroll, and no
+    // page/card content overflows horizontally (including with long model names).
     await page.setViewport({ width: 375, height: 812 });
     for (const path of ['/dashboard', '/dashboard/usage', '/dashboard/settings']) {
       await page.goto(`${webUrl}${path}`, { waitUntil: 'domcontentloaded' });
@@ -110,19 +111,67 @@ export async function run({ browser, root, apiUrl, webUrl }) {
       const layout = await page.evaluate(() => {
         const nav = document.querySelector('nav[aria-label="Dashboard mobile"]');
         const rect = nav?.getBoundingClientRect();
+        const style = nav ? getComputedStyle(nav) : null;
+        const overflowers = Array.from(document.querySelectorAll('main *'))
+          .filter((node) => {
+            if (node.closest('.overflow-x-auto')) return false;
+            const r = node.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && r.right > window.innerWidth + 1;
+          })
+          .map((node) => `${node.tagName.toLowerCase()}.${node.className}`.slice(0, 80))
+          .slice(0, 5);
         return {
           scrollWidth: document.documentElement.scrollWidth,
           innerWidth: window.innerWidth,
           navVisible: Boolean(rect && rect.width > 0 && rect.height > 0),
+          navPosition: style?.position ?? '',
+          navBottomGap: rect ? Math.round(window.innerHeight - rect.bottom) : -1,
+          overflowers,
         };
       });
       assert.ok(
         layout.scrollWidth <= layout.innerWidth,
-        `${path} has horizontal overflow at 375px (${layout.scrollWidth} > ${layout.innerWidth})`,
+        `${path} has horizontal overflow at 375px (${layout.scrollWidth} > ${layout.innerWidth}; ${layout.overflowers.join(', ')})`,
+      );
+      assert.deepEqual(
+        layout.overflowers,
+        [],
+        `${path} clips content past the 375px viewport (${layout.overflowers.join(', ')})`,
       );
       assert.equal(layout.navVisible, true, `${path} shows the mobile bottom nav at 375px`);
+      assert.equal(layout.navPosition, 'fixed', `${path} mobile bottom nav is fixed`);
+      assert.ok(
+        Math.abs(layout.navBottomGap) <= 1,
+        `${path} mobile bottom nav sits at the viewport bottom (gap ${layout.navBottomGap})`,
+      );
+
+      const afterScroll = await page.evaluate(() => {
+        window.scrollTo(0, document.documentElement.scrollHeight);
+        const nav = document.querySelector('nav[aria-label="Dashboard mobile"]');
+        const rect = nav?.getBoundingClientRect();
+        return {
+          visible: Boolean(
+            rect &&
+              rect.width > 0 &&
+              rect.height > 0 &&
+              rect.top >= 0 &&
+              rect.bottom <= window.innerHeight + 1,
+          ),
+          position: nav ? getComputedStyle(nav).position : '',
+          bottomGap: rect ? Math.round(window.innerHeight - rect.bottom) : -1,
+        };
+      });
+      assert.equal(
+        afterScroll.visible,
+        true,
+        `${path} bottom nav stays visible after scrolling down`,
+      );
+      assert.equal(afterScroll.position, 'fixed');
+      assert.ok(Math.abs(afterScroll.bottomGap) <= 1);
     }
-    console.log('  ✓ mobile 375px: bottom nav visible, no horizontal overflow on live pages');
+    console.log(
+      '  ✓ mobile 375px: fixed bottom nav stays visible after scroll, no horizontal overflow on live pages',
+    );
 
     // Unhappy path: authenticated session can still get API error state via forced 500? Skip here; component spec covers it.
     sweep.assertClean();

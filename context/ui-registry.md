@@ -24,8 +24,8 @@ Update **after** every feature. Status: `planned` → `shipped`. When shipping, 
 | Route                      | Component(s)                                                                                                 | Status              | Notes                                                                |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------- | -------------------------------------------------------------------- |
 | `/login`                   | `pages/login.ts`                                                                                             | shipped             | zod client-side (`loginSchema`), mocked-service tests; wired to API  |
-| `/dashboard`               | `dashboard/layout.ts` (shell) + `overview.ts`                                                                | shipped (live data) | live month spend, 30d chart, top 5 models, loading/error/empty; "No budget yet" (Phase 4), subs placeholder (Phase 3), empty ticker; mobile bottom nav (`<sm`, 5 sections) |
-| `/dashboard/usage`         | `dashboard/usage.ts` + `usage/usage.service.ts` + `usage/usage-dates.ts`                                     | shipped             | live 7/30/90d presets, stats, daily bars, provider/model tables, 50/page transactions, CSV link, empty/error states |
+| `/dashboard`               | `dashboard/layout.ts` (shell) + `overview.ts`                                                                | shipped (live data) | live month spend, 30d chart, top 5 models, loading/error/empty; "No budget yet" (Phase 4), subs placeholder (Phase 3), empty ticker; fixed mobile bottom nav (`fixed inset-x-0 bottom-0`, `<sm`, 5 sections), `main` `pb-24 sm:pb-8` |
+| `/dashboard/usage`         | `dashboard/usage.ts` + `usage/usage.service.ts` + `usage/usage-dates.ts`                                     | shipped             | live 7/30/90d presets, stats, daily bars, provider model tables (By provider compact `Tx`; By model horizontal-scroll `overflow-x-auto min-w-[420px]` with full `Transactions` header and `pr-4` gap after Cost), 50/page transactions, CSV link, empty/error states |
 | `/dashboard/subscriptions` | `dashboard/placeholder.ts`                                                                                   | placeholder          | Phase 3                                                              |
 | `/dashboard/budgets`       | `dashboard/placeholder.ts`                                                                                   | placeholder          | Phase 4                                                              |
 | `/dashboard/settings`      | `dashboard/settings.ts` + `connections/connections.service.ts`                                                | shipped              | Provider connections: add OpenRouter key (label + secret), first sync, status, Sync now; zod shared contracts |
@@ -51,7 +51,7 @@ API: `apps/api/src/modules/telegram/` — `POST /telegram/auth` validates initDa
 
 | Route | Status  | Notes                                                                              |
 | ----- | ------- | ---------------------------------------------------------------------------------- |
-| `/`   | shipped | hero (display clamp), feature grid, "open dashboard" CTA — `pages/landing.ts`       |
+| `/`   | shipped | hero (display clamp), feature grid, "open dashboard" CTA — `pages/landing.ts`; auth-aware via `AuthService` (`me()` restore on load): signed-in header shows `Sign out` only, hero shows `Open dashboard` only; signed-out shows `Sign in` in header + hero |
 
 ---
 

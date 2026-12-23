@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AuthService } from '../auth/auth.service';
 import { CgButton } from '../shared';
 
 const FEATURES = [
@@ -28,7 +29,19 @@ const FEATURES = [
     <div class="min-h-svh">
       <header class="mx-auto flex max-w-6xl items-center justify-between px-5 py-6">
         <span class="text-sm font-semibold tracking-wide text-ink">CostGuard <span class="text-accent">AI</span></span>
-        <a routerLink="/login" class="text-sm text-ink-2 transition-colors hover:text-ink">Sign in</a>
+        @if (sessionChecked()) {
+          @if (user()) {
+            <button
+              type="button"
+              class="text-sm text-ink-2 transition-colors hover:text-ink"
+              (click)="signOut()"
+            >
+              Sign out
+            </button>
+          } @else {
+            <a routerLink="/login" class="text-sm text-ink-2 transition-colors hover:text-ink">Sign in</a>
+          }
+        }
       </header>
 
       <main class="mx-auto max-w-6xl px-5">
@@ -43,7 +56,9 @@ const FEATURES = [
           </p>
           <div class="mt-8 flex items-center gap-3">
             <a routerLink="/dashboard"><button cg-button variant="primary">Open dashboard</button></a>
-            <a routerLink="/login"><button cg-button variant="ghost">Sign in</button></a>
+            @if (sessionChecked() && !user()) {
+              <a routerLink="/login"><button cg-button variant="ghost">Sign in</button></a>
+            }
           </div>
         </section>
 
@@ -64,6 +79,25 @@ const FEATURES = [
     </div>
   `,
 })
-export class Landing {
+export class Landing implements OnInit {
+  private readonly auth = inject(AuthService);
   protected readonly features = FEATURES;
+  protected readonly user = this.auth.user;
+  /** Auth controls wait for the session check so a signed-in reload never flashes "Sign in". */
+  protected readonly sessionChecked = signal(false);
+
+  ngOnInit(): void {
+    if (this.auth.user()) {
+      this.sessionChecked.set(true);
+      return;
+    }
+    void this.auth
+      .me()
+      .catch(() => null)
+      .finally(() => this.sessionChecked.set(true));
+  }
+
+  protected async signOut(): Promise<void> {
+    await this.auth.logout();
+  }
 }

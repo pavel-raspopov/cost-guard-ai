@@ -124,7 +124,7 @@ export const PAGE_SIZE = 50;
           </cg-card>
 
           <div class="grid gap-5 lg:grid-cols-2">
-            <cg-card>
+            <cg-card class="min-w-0">
               <h2 class="text-sm font-semibold text-ink">By provider</h2>
               @if (agg.byProvider.length > 0) {
                 <table class="mt-4 w-full text-sm">
@@ -132,7 +132,7 @@ export const PAGE_SIZE = 50;
                     <tr class="text-left text-xs font-medium uppercase tracking-widest text-ink-3">
                       <th class="pb-2 font-medium">Provider</th>
                       <th class="pb-2 text-right font-medium">Cost</th>
-                      <th class="pb-2 text-right font-medium">Transactions</th>
+                      <th class="pb-2 text-right font-medium" title="Transactions">Tx</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -150,29 +150,33 @@ export const PAGE_SIZE = 50;
               }
             </cg-card>
 
-            <cg-card>
+            <cg-card class="min-w-0">
               <h2 class="text-sm font-semibold text-ink">By model</h2>
               @if (agg.byModel.length > 0) {
-                <table class="mt-4 w-full text-sm">
-                  <thead>
-                    <tr class="text-left text-xs font-medium uppercase tracking-widest text-ink-3">
-                      <th class="pb-2 font-medium">Model</th>
-                      <th class="pb-2 font-medium">Provider</th>
-                      <th class="pb-2 text-right font-medium">Cost</th>
-                      <th class="pb-2 text-right font-medium">Transactions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (row of agg.byModel; track row.provider + '|' + (row.model ?? '')) {
-                      <tr class="border-t border-border">
-                        <td class="py-2 pr-2 text-ink">{{ modelLabel(row.model) }}</td>
-                        <td class="py-2 pr-2 text-ink-2">{{ row.provider }}</td>
-                        <td class="py-2 text-right"><cg-money [value]="row.costMicroUsd" /></td>
-                        <td class="num py-2 text-right text-ink-2">{{ row.transactions }}</td>
+                <div class="mt-4 overflow-x-auto">
+                  <table class="w-full min-w-[420px] text-sm">
+                    <thead>
+                      <tr
+                        class="text-left text-xs font-medium uppercase tracking-widest text-ink-3"
+                      >
+                        <th class="pb-2 pr-3 font-medium">Model</th>
+                        <th class="pb-2 pr-3 font-medium">Provider</th>
+                        <th class="pb-2 pr-4 text-right font-medium">Cost</th>
+                        <th class="pb-2 text-right font-medium">Transactions</th>
                       </tr>
-                    }
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      @for (row of agg.byModel; track row.provider + '|' + (row.model ?? '')) {
+                        <tr class="border-t border-border">
+                          <td class="break-words py-2 pr-3 text-ink">{{ modelLabel(row.model) }}</td>
+                          <td class="py-2 pr-3 text-ink-2">{{ row.provider }}</td>
+                          <td class="py-2 pr-4 text-right"><cg-money [value]="row.costMicroUsd" /></td>
+                          <td class="num py-2 text-right text-ink-2">{{ row.transactions }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
               } @else {
                 <p class="mt-4 text-sm text-ink-2">No model spend in this range.</p>
               }

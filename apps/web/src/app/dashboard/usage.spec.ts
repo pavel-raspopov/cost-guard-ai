@@ -127,6 +127,16 @@ describe('UsagePage', () => {
     expect(el.textContent).toContain('openrouter');
     expect(el.textContent).toContain('Seed entry');
     expect(el.querySelector('a[href^="http://api/usage/export.csv?from="]')).not.toBeNull();
+    // By-provider stays compact ("Tx"); By-model scrolls horizontally inside its
+    // card like the transactions ledger and keeps the full "Transactions" header.
+    const headers = [...el.querySelectorAll('th')].map((th) => th.textContent?.trim());
+    expect(headers.filter((text) => text === 'Tx')).toHaveLength(1);
+    expect(headers.filter((text) => text === 'Transactions')).toHaveLength(1);
+    const byModelTable = [...el.querySelectorAll('table')].find((table) =>
+      table.textContent?.includes('gpt-test'),
+    );
+    expect(byModelTable?.closest('.overflow-x-auto')).not.toBeNull();
+    expect(byModelTable?.className).toContain('min-w-[420px]');
   });
 
   it('switches to the 90-day preset via the real button and resets pagination', async () => {

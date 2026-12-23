@@ -90,7 +90,7 @@ import {
             </cg-card>
 
             <div class="grid gap-5 lg:grid-cols-5">
-              <cg-card class="lg:col-span-3">
+              <cg-card class="min-w-0 lg:col-span-3">
                 <h2 class="text-sm font-semibold text-ink">Top models this month</h2>
                 @if (topModels().length > 0) {
                   <table class="mt-4 w-full text-sm">
@@ -100,13 +100,13 @@ import {
                       >
                         <th class="pb-2 font-medium">Model</th>
                         <th class="pb-2 text-right font-medium">Cost</th>
-                        <th class="pb-2 text-right font-medium">Transactions</th>
+                        <th class="pb-2 text-right font-medium" title="Transactions">Tx</th>
                       </tr>
                     </thead>
                     <tbody>
                       @for (row of topModels(); track row.provider + '|' + (row.model ?? '')) {
                         <tr class="border-t border-border">
-                          <td class="py-2 pr-2 text-ink">{{ modelLabel(row.model) }}</td>
+                          <td class="break-words py-2 pr-2 text-ink">{{ modelLabel(row.model) }}</td>
                           <td class="py-2 text-right"><cg-money [value]="row.costMicroUsd" /></td>
                           <td class="num py-2 text-right text-ink-2">{{ row.transactions }}</td>
                         </tr>

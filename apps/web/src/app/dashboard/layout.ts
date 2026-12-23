@@ -59,12 +59,12 @@ const NAV = [
           </button>
         </header>
 
-        <main class="mx-auto w-full max-w-[1200px] flex-1 px-5 py-8">
+        <main class="mx-auto w-full max-w-[1200px] flex-1 px-5 pt-8 pb-24 sm:pb-8">
           <router-outlet />
         </main>
 
         <nav
-          class="sticky bottom-0 flex border-t border-border bg-surface sm:hidden"
+          class="fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-surface sm:hidden"
           aria-label="Dashboard mobile"
         >
           @for (item of nav; track item.path) {
