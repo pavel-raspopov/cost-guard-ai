@@ -21,6 +21,7 @@
     "db:generate": "pnpm --filter @costguard/api db:generate",
     "db:migrate": "pnpm --filter @costguard/api db:migrate",
     "db:seed": "pnpm --filter @costguard/api db:seed",
+    "qa": "node scripts/qa/run.mjs",
     "ui:detect": "impeccable detect apps/web/src",
     "ui:detect:json": "impeccable detect --json apps/web/src",
     "skills:update": "npx --yes impeccable@latest update",
