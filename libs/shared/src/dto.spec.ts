@@ -4,10 +4,17 @@ import {
   connectionListResponseSchema,
   connectionResponseSchema,
   connectionSchema,
+  createUsageEntrySchema,
   loginSchema,
   registerSchema,
   syncConnectionResponseSchema,
   telegramAuthResponseSchema,
+  usageAggregatesResponseSchema,
+  usageEntryResponseSchema,
+  usageEntrySchema,
+  usageListQuerySchema,
+  usageListResponseSchema,
+  usageRangeQuerySchema,
   userResponseSchema,
 } from './dto.js';
 
@@ -189,5 +196,135 @@ describe('connection schemas', () => {
         deltaMicroUsd: -1,
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('createUsageEntrySchema', () => {
+  const base = { provider: 'openai' as const, costUsd: '1.250000' };
+
+  it('rejects zero cost strings', () => {
+    expect(createUsageEntrySchema.safeParse({ ...base, costUsd: '0' }).success).toBe(false);
+    expect(createUsageEntrySchema.safeParse({ ...base, costUsd: '0.000000' }).success).toBe(false);
+  });
+
+  it('accepts the smallest positive cost and defaults source to manual', () => {
+    const result = createUsageEntrySchema.safeParse({ ...base, costUsd: '0.000001' });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.source).toBe('manual');
+  });
+});
+
+describe('usage entry schemas', () => {
+  const entry = {
+    id: UUID,
+    connectionId: null,
+    provider: 'openai',
+    model: 'gpt-4o-mini',
+    source: 'manual',
+    tokensPrompt: 100,
+    tokensCompletion: 50,
+    costMicroUsd: 1_250_000,
+    occurredAt: '2026-12-23T12:00:00.000Z',
+    note: null,
+    createdAt: '2026-12-23T12:00:01.000Z',
+  };
+
+  it('accepts a full entry and strips unknown fields like dedupeHash', () => {
+    const result = usageEntrySchema.safeParse({ ...entry, dedupeHash: 'abc' });
+    expect(result.success).toBe(true);
+    if (result.success) expect('dedupeHash' in result.data).toBe(false);
+  });
+
+  it('rejects a non-integer costMicroUsd', () => {
+    expect(usageEntrySchema.safeParse({ ...entry, costMicroUsd: 1.5 }).success).toBe(false);
+  });
+
+  it('wraps entries in response envelopes', () => {
+    expect(usageEntryResponseSchema.safeParse({ transaction: entry }).success).toBe(true);
+    expect(
+      usageListResponseSchema.safeParse({ transactions: [entry], total: 1 }).success,
+    ).toBe(true);
+  });
+
+  it('rejects a negative list total', () => {
+    expect(
+      usageListResponseSchema.safeParse({ transactions: [], total: -1 }).success,
+    ).toBe(false);
+  });
+});
+
+describe('usageAggregatesResponseSchema', () => {
+  it('accepts all buckets including a null model', () => {
+    const result = usageAggregatesResponseSchema.safeParse({
+      range: { from: '2026-12-01', to: '2026-12-31', timezone: 'UTC' },
+      totals: {
+        costMicroUsd: 1_750_000,
+        transactions: 2,
+        tokensPrompt: 300,
+        tokensCompletion: 150,
+      },
+      byDay: [{ date: '2026-12-23', costMicroUsd: 1_750_000, transactions: 2 }],
+      byModel: [
+        { model: 'gpt-4o-mini', provider: 'openai', costMicroUsd: 1_250_000, transactions: 1 },
+        { model: null, provider: 'openrouter', costMicroUsd: 500_000, transactions: 1 },
+      ],
+      byProvider: [
+        { provider: 'openai', costMicroUsd: 1_250_000, transactions: 1 },
+        { provider: 'openrouter', costMicroUsd: 500_000, transactions: 1 },
+      ],
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects a bad provider in a bucket', () => {
+    expect(
+      usageAggregatesResponseSchema.safeParse({
+        range: { from: '2026-12-01', to: '2026-12-31', timezone: 'UTC' },
+        totals: { costMicroUsd: 0, transactions: 0, tokensPrompt: 0, tokensCompletion: 0 },
+        byDay: [],
+        byModel: [],
+        byProvider: [{ provider: 'nope', costMicroUsd: 0, transactions: 0 }],
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe('usage query schemas', () => {
+  it('applies list defaults', () => {
+    expect(usageListQuerySchema.parse({})).toEqual({ limit: 50, offset: 0 });
+  });
+
+  it('coerces string query params', () => {
+    const parsed = usageListQuerySchema.parse({
+      limit: '10',
+      offset: '5',
+      from: '2026-12-01',
+      to: '2026-12-31',
+    });
+    expect(parsed).toEqual({
+      limit: 10,
+      offset: 5,
+      from: '2026-12-01',
+      to: '2026-12-31',
+    });
+  });
+
+  it('rejects out-of-bounds pagination and bad providers', () => {
+    expect(usageListQuerySchema.safeParse({ limit: '201' }).success).toBe(false);
+    expect(usageListQuerySchema.safeParse({ limit: '0' }).success).toBe(false);
+    expect(usageListQuerySchema.safeParse({ offset: '-1' }).success).toBe(false);
+    expect(usageListQuerySchema.safeParse({ provider: 'nope' }).success).toBe(false);
+  });
+
+  it('rejects an inverted date range', () => {
+    expect(
+      usageListQuerySchema.safeParse({ from: '2026-12-31', to: '2026-12-01' }).success,
+    ).toBe(false);
+    expect(
+      usageRangeQuerySchema.safeParse({ from: '2026-12-31', to: '2026-12-01' }).success,
+    ).toBe(false);
+    expect(
+      usageRangeQuerySchema.safeParse({ from: '2026-12-01', to: '2026-12-01' }).success,
+    ).toBe(true);
   });
 });

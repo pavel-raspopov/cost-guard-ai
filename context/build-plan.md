@@ -50,9 +50,9 @@ Mirrors `context/project-brief.md`. Update `progress-tracker.md` after each item
 **Visible before logic:** the "Sync now" button + sync status are already visible from 05; job proof is tests + a manual "Sync now" / log trace.
 **Logic:** **Redis 7 + BullMQ 6** implemented: Redis 7 dev service in `infra/docker/compose.yml`, required `REDIS_URL`, and `USAGE_SYNC_CRON` (default `0 * * * *`) registered as a BullMQ 6 Job Scheduler (`usage-sync-cron`) → `usage-sync` queue → `fan-out` + `sync-connection` worker reusing the idempotent `ConnectionsService.sync`, with retry/backoff, delayed retries, `UnrecoverableError` for permanent failures and a Redis distributed lock per connection (no double-run across replicas). Sync stays idempotent via `dedupe_hash`; queue state lives in Redis (no Postgres schema change). Redis also becomes the shared `@nestjs/throttler` rate-limit store (custom Lua `RedisThrottlerStorage`) and `/health` checks DB + Redis. Manual "Sync now" remains synchronous. **05a ships only `usage-sync`:** `budget-check` / `alert-delivery` queues, `BUDGET_CHECK_CRON` and grammY alert-delivery retry land in **12** (hardened there; see 12 below). Separate commit with problem + "why not simpler" + README note.
 
-### 06 Usage aggregation API
+### 06 Usage aggregation API — done 2026-12-23
 
-**Logic:** `/usage` list + aggregates (day/model/provider), manual create, idempotent sync path, CSV export. Tests for dedupe (re-run safe).
+**Logic:** `/usage` list + aggregates (day/model/provider), manual create, idempotent sync path, CSV export. Tests for dedupe (re-run safe). Shipped as `GET /usage`, `GET /usage/aggregates`, `POST /usage`, `GET /usage/export.csv` (user-timezone date range, exact µUSD aggregates, CSV formula guard) + `phase2-usage` QA suite; no migration, no new deps.
 
 ### 07 Dashboard on real data
 
@@ -141,7 +141,7 @@ Mirrors `context/project-brief.md`. Update `progress-tracker.md` after each item
 - [x] 04 Telegram Mini App shell
 - [x] 05 Connections
 - [x] 05a Async jobs (Redis + BullMQ) — `usage-sync` done; `budget-check`/`alert-delivery` hardening in 12
-- [ ] 06 Usage aggregation API
+- [x] 06 Usage aggregation API
 - [ ] 07 Dashboard on real data
 - [ ] 08 Subscriptions API
 - [ ] 09 Subscriptions UI

@@ -15,6 +15,7 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { ConnectionsModule } from './modules/connections/connections.module.js';
 import { JobsModule } from './modules/jobs/jobs.module.js';
 import { TelegramModule } from './modules/telegram/telegram.module.js';
+import { UsageModule } from './modules/usage/usage.module.js';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { TelegramModule } from './modules/telegram/telegram.module.js';
     ConnectionsModule,
     JobsModule,
     TelegramModule,
+    UsageModule,
   ],
 
   controllers: [AppController],

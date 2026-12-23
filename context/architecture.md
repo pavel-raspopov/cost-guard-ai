@@ -183,6 +183,22 @@ Idempotent by `dedupe_hash` unique — re-runs, failures, and manual replays nev
 
 **Implemented (05a):** scheduled sync is driven by the BullMQ 6 Job Scheduler `usage-sync-cron` (`USAGE_SYNC_CRON`, default `0 * * * *`) → `usage-sync` queue → `fan-out` job → one `sync-connection` job per active connection → worker with distributed lock + retry/backoff, reusing the exact same idempotent `ConnectionsService.sync` delta logic above. Manual "Sync now" (`POST /connections/:id/sync`) stays **synchronous** — see "Job queue".
 
+### Usage aggregation API (06, implemented)
+
+```
+GET  /usage?from&to&provider&model&source&limit&offset   → list (occurred_at desc, total + page)
+GET  /usage/aggregates?from&to&provider&model&source     → { range, totals, byDay, byModel, byProvider }
+POST /usage                                              → manual entry (source must be 'manual')
+GET  /usage/export.csv?from&to&provider&model&source     → text/csv attachment
+```
+
+- All `/usage` routes require `JwtAuthGuard`; every query filters by `userId` from the session (`@CurrentUser()`), never from query/body.
+- **Range/timezone:** `from`/`to` are `YYYY-MM-DD` calendar dates in the user's `users.timezone` (invalid/missing → `UTC`), converted to UTC bounds by pure helpers (`startOfDayUtc`, DST-safe). Defaults: `to` = today in user timezone, `from` = `to − 29 days` (30 inclusive days). `from > to` or span > 366 days → 400. `model`/`provider`/`source` optional filters.
+- **Aggregates:** rows fetched via Drizzle and aggregated in service code using exact integer µUSD (`usdToMicroUsd`/`sumMicroUsd`) — no raw SQL, no float math. `byDay` ascending date; `byModel`/`byProvider` cost desc (deterministic tiebreaks); null model (api_sync rows) grouped separately as `model: null`. No Redis aggregate cache in 06 (deferred).
+- **Manual create (`POST /usage`):** body `createUsageEntrySchema` (shared) — `costUsd > 0` required (0 → 400), `source` must be `'manual'` (api_sync/csv → 400), `dedupeHash: null`, `connectionId: null`, tokens 0. Date-only `occurredAt` anchored at `12:00:00.000Z`; omitted → now.
+- **CSV export:** columns `occurred_at,provider,model,source,tokens_prompt,tokens_completion,cost_usd,note`, chronological asc, `\r\n` line endings, RFC-4180 quoting + `'` formula-injection prefix for cells starting with `= + - @`, `cost_usd` as exact 6-dp USD; `Content-Disposition: attachment; filename="costguard-usage-<from>-to-<to>.csv"`.
+- **Idempotency:** sync dedupe unchanged (`dedupe_hash` unique + `FOR UPDATE` + stale-fetch guard in `ConnectionsService`); manual rows have `dedupeHash=null` so they never collide. QA suite `phase2-usage` proves re-run safety live (unchanged re-sync adds no rows; aggregates/CSV stay exact). No migration / schema change; no new deps.
+
 ### Telegram alert pipeline
 
 ```
@@ -291,7 +307,7 @@ Mini App: initTelegramWebApp() → init({ credentials })
 | auth          | `/auth/*` register, login, logout, me                                      |
 | users         | `/users/:id` profile, linkTelegram                                         |
 | connections   | `/connections` CRUD + `/connections/:id/sync`                              |
-| usage         | `/usage/*` list, aggregate (day/model/provider), manual create, CSV export |
+| usage         | `GET /usage` (paginated list + filters), `GET /usage/aggregates` (day/model/provider), `POST /usage` (manual entry), `GET /usage/export.csv` |
 | subscriptions | `/subscriptions` CRUD + `/subscriptions/rollup`                            |
 | budgets       | `/budgets` CRUD + `/budgets/status`                                        |
 | alerts        | `/alerts` list, ack                                                        |

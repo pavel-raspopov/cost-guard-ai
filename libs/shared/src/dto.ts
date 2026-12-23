@@ -106,12 +106,103 @@ export type SyncConnectionResponse = z.infer<typeof syncConnectionResponseSchema
 export const createUsageEntrySchema = z.object({
   provider: z.enum(PROVIDERS),
   model: z.string().max(120).optional(),
-  costUsd: usdString,
+  costUsd: usdString.refine((v) => Number(v) > 0, 'Amount must be > 0'),
   source: z.enum(USAGE_SOURCES).default('manual'),
   occurredAt: isoDate.optional(),
   note: z.string().max(240).optional(),
 });
 export type CreateUsageEntryInput = z.infer<typeof createUsageEntrySchema>;
+
+export const usageEntrySchema = z.object({
+  id: z.string().uuid(),
+  connectionId: z.string().uuid().nullable(),
+  provider: z.enum(PROVIDERS),
+  model: z.string().nullable(),
+  source: z.enum(USAGE_SOURCES),
+  tokensPrompt: z.number().int().min(0),
+  tokensCompletion: z.number().int().min(0),
+  costMicroUsd: z.number().int().min(0),
+  occurredAt: isoDateTime,
+  note: z.string().nullable(),
+  createdAt: isoDateTime,
+});
+export type UsageEntry = z.infer<typeof usageEntrySchema>;
+
+export const usageEntryResponseSchema = z.object({ transaction: usageEntrySchema });
+export type UsageEntryResponse = z.infer<typeof usageEntryResponseSchema>;
+
+export const usageListResponseSchema = z.object({
+  transactions: z.array(usageEntrySchema),
+  total: z.number().int().min(0),
+});
+export type UsageListResponse = z.infer<typeof usageListResponseSchema>;
+
+export const usageDayBucketSchema = z.object({
+  date: isoDate,
+  costMicroUsd: z.number().int().min(0),
+  transactions: z.number().int().min(0),
+});
+export const usageModelBucketSchema = z.object({
+  model: z.string().nullable(),
+  provider: z.enum(PROVIDERS),
+  costMicroUsd: z.number().int().min(0),
+  transactions: z.number().int().min(0),
+});
+export const usageProviderBucketSchema = z.object({
+  provider: z.enum(PROVIDERS),
+  costMicroUsd: z.number().int().min(0),
+  transactions: z.number().int().min(0),
+});
+
+export const usageAggregatesResponseSchema = z.object({
+  range: z.object({
+    from: isoDate,
+    to: isoDate,
+    timezone: z.string().min(1),
+  }),
+  totals: z.object({
+    costMicroUsd: z.number().int().min(0),
+    transactions: z.number().int().min(0),
+    tokensPrompt: z.number().int().min(0),
+    tokensCompletion: z.number().int().min(0),
+  }),
+  byDay: z.array(usageDayBucketSchema),
+  byModel: z.array(usageModelBucketSchema),
+  byProvider: z.array(usageProviderBucketSchema),
+});
+export type UsageAggregatesResponse = z.infer<typeof usageAggregatesResponseSchema>;
+
+const usageRangeFields = {
+  from: isoDate.optional(),
+  to: isoDate.optional(),
+  provider: z.enum(PROVIDERS).optional(),
+  model: z.string().min(1).max(120).optional(),
+  source: z.enum(USAGE_SOURCES).optional(),
+};
+
+function checkRange<T extends z.ZodType<{ from?: string; to?: string }>>(schema: T) {
+  return schema.superRefine((value, ctx) => {
+    if (value.from && value.to && value.from > value.to) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['from'],
+        message: '`from` must be on or before `to`',
+      });
+    }
+  });
+}
+
+export const usageRangeQuerySchema = checkRange(z.object(usageRangeFields));
+export type UsageRangeQuery = z.infer<typeof usageRangeQuerySchema>;
+
+export const usageListQuerySchema = checkRange(
+  z.object({
+    ...usageRangeFields,
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+    offset: z.coerce.number().int().min(0).default(0),
+  }),
+);
+export type UsageListQuery = z.infer<typeof usageListQuerySchema>;
 
 // ---- subscriptions ----
 export const createSubscriptionSchema = z.object({
