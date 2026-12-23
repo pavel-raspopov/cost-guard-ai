@@ -56,12 +56,14 @@ pnpm test           # Vitest (shared unit + api + web component)
 pnpm typecheck      # tsc --noEmit (api/shared) + ng build dev (web)
 pnpm lint           # oxlint across packages
 pnpm format         # prettier --write .
+pnpm qa             # live browser verification (scripts/qa; dev Postgres up)
 ```
 
 ## Product notes
 
 - Personal/self-hosted tool — **no billing, no plans** (see `PRODUCT.md`).
 - OpenRouter sync uses snapshot-deltas of `GET /api/v1/key` (idempotent via `dedupe_hash`).
+- Provider API keys are stored AES-256-GCM encrypted server-side. `ENCRYPTION_KEY` (64 hex) is required in production (dev/test falls back to deriving from `JWT_SECRET`); rotating it later needs a key-version/dual-read migration — see `.env.example` + `context/architecture.md`.
 - Delivery tiers: dev compose → prod-like compose (real images + Caddy) → single-VPS compose or optional k3s/k3d; planned AWS option (EC2/ECS compose or k3s, S3 backups, SSM secrets, OIDC deploy, Terraform) — EKS optional only.
 - Planned extensions (not yet implemented — see `context/build-plan.md`): **05a** Redis + BullMQ async jobs, **14a** GraphQL read-BFF, **18–19** AWS delivery/IaC. Each new tech = its own commit with problem + why-not-simpler. **RabbitMQ and Kafka are rejected** unless a scale/replay need is proven.
 

@@ -28,7 +28,7 @@ Update **after** every feature. Status: `planned` → `shipped`. When shipping, 
 | `/dashboard/usage`         | `dashboard/placeholder.ts`                                                                                   | placeholder          | Phase 2                                                              |
 | `/dashboard/subscriptions` | `dashboard/placeholder.ts`                                                                                   | placeholder          | Phase 3                                                              |
 | `/dashboard/budgets`       | `dashboard/placeholder.ts`                                                                                   | placeholder          | Phase 4                                                              |
-| `/dashboard/settings`      | `dashboard/placeholder.ts`                                                                                   | placeholder          | Phase 2                                                              |
+| `/dashboard/settings`      | `dashboard/settings.ts` + `connections/connections.service.ts`                                                | shipped              | Provider connections: add OpenRouter key (label + secret), first sync, status, Sync now; zod shared contracts |
 
 Auth: `auth/auth.service.ts` (signal store) + `auth/auth.guard.ts` (`/dashboard/**`, `returnUrl`).
 

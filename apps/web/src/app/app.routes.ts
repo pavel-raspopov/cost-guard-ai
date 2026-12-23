@@ -3,6 +3,7 @@ import { authGuard } from './auth/auth.guard';
 import { DashboardLayout } from './dashboard/layout';
 import { Overview } from './dashboard/overview';
 import { Placeholder } from './dashboard/placeholder';
+import { SettingsPage } from './dashboard/settings';
 import { Landing } from './pages/landing';
 import { LoginPage } from './pages/login';
 import { TodayPage } from './telegram/pages/today';
@@ -37,9 +38,8 @@ export const routes: Routes = [
       },
       {
         path: 'settings',
-        component: Placeholder,
+        component: SettingsPage,
         title: 'Settings — CostGuard AI',
-        data: { phase: 'Phase 2' },
       },
     ],
   },

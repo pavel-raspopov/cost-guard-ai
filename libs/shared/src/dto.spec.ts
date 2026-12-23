@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   authUserSchema,
+  connectionListResponseSchema,
+  connectionResponseSchema,
+  connectionSchema,
   loginSchema,
   registerSchema,
+  syncConnectionResponseSchema,
   telegramAuthResponseSchema,
   userResponseSchema,
 } from './dto.js';
@@ -123,5 +127,67 @@ describe('telegramAuthResponseSchema', () => {
   it('requires the token', () => {
     const result = telegramAuthResponseSchema.safeParse({ user });
     expect(result.success).toBe(false);
+  });
+});
+
+describe('connection schemas', () => {
+  const connection = {
+    id: UUID,
+    provider: 'openrouter',
+    label: 'My OpenRouter key',
+    lastSnapshotUsageMicroUsd: 12_340_000,
+    lastSyncedAt: '2026-12-23T10:00:00.000Z',
+    isActive: true,
+    createdAt: '2026-12-23T09:00:00.000Z',
+  };
+
+  it('accepts a connection, including null first-sync fields', () => {
+    expect(connectionSchema.safeParse(connection).success).toBe(true);
+    expect(
+      connectionSchema.safeParse({
+        ...connection,
+        lastSnapshotUsageMicroUsd: null,
+        lastSyncedAt: null,
+      }).success,
+    ).toBe(true);
+  });
+
+  it('strips secret material from a connection response', () => {
+    const result = connectionResponseSchema.safeParse({
+      connection: { ...connection, apiKey: 'sk-or-secret', encryptedApiKey: 'v1.x' },
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect('apiKey' in result.data.connection).toBe(false);
+      expect('encryptedApiKey' in result.data.connection).toBe(false);
+    }
+  });
+
+  it('rejects negative or fractional micro-USD snapshot values', () => {
+    expect(
+      connectionSchema.safeParse({ ...connection, lastSnapshotUsageMicroUsd: -1 }).success,
+    ).toBe(false);
+    expect(
+      connectionSchema.safeParse({ ...connection, lastSnapshotUsageMicroUsd: 1.5 }).success,
+    ).toBe(false);
+  });
+
+  it('validates the list wrapper and sync response shapes', () => {
+    expect(connectionListResponseSchema.safeParse({ connections: [connection] }).success).toBe(true);
+    expect(connectionListResponseSchema.safeParse({ connections: 'nope' }).success).toBe(false);
+    expect(
+      syncConnectionResponseSchema.safeParse({
+        connection,
+        synced: true,
+        deltaMicroUsd: 500_000,
+      }).success,
+    ).toBe(true);
+    expect(
+      syncConnectionResponseSchema.safeParse({
+        connection,
+        synced: false,
+        deltaMicroUsd: -1,
+      }).success,
+    ).toBe(false);
   });
 });

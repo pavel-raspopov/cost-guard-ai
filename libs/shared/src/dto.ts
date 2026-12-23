@@ -69,6 +69,39 @@ export const createConnectionSchema = z.object({
 });
 export type CreateConnectionInput = z.infer<typeof createConnectionSchema>;
 
+const isoDateTime = z
+  .string()
+  .refine((value) => !Number.isNaN(Date.parse(value)), 'Expected ISO datetime');
+
+/** Safe connection shape returned by the API — never includes key material. */
+export const connectionSchema = z.object({
+  id: z.string().uuid(),
+  provider: z.enum(PROVIDERS),
+  label: z.string().min(1).max(60),
+  lastSnapshotUsageMicroUsd: z.number().int().min(0).nullable(),
+  lastSyncedAt: isoDateTime.nullable(),
+  isActive: z.boolean(),
+  createdAt: isoDateTime,
+});
+export type Connection = z.infer<typeof connectionSchema>;
+
+export const connectionListResponseSchema = z.object({
+  connections: z.array(connectionSchema),
+});
+export type ConnectionListResponse = z.infer<typeof connectionListResponseSchema>;
+
+export const connectionResponseSchema = z.object({
+  connection: connectionSchema,
+});
+export type ConnectionResponse = z.infer<typeof connectionResponseSchema>;
+
+export const syncConnectionResponseSchema = z.object({
+  connection: connectionSchema,
+  synced: z.boolean(),
+  deltaMicroUsd: z.number().int().min(0),
+});
+export type SyncConnectionResponse = z.infer<typeof syncConnectionResponseSchema>;
+
 // ---- usage transactions ----
 export const createUsageEntrySchema = z.object({
   provider: z.enum(PROVIDERS),

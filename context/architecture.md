@@ -298,6 +298,7 @@ Swagger/OpenAPI at `/docs`. **Policy (2026-12-21):** public in dev/test; in prod
 
 - **Runtime:** `NODE_ENV` (development | test | production), `PORT` (default 3000), `TRUST_PROXY` (Express trust proxy; default 1 hop in production, false in dev).
 - **Required:** `DATABASE_URL`, `JWT_SECRET` (≥ 32 chars, `change-me…` placeholder rejected), `JWT_EXPIRES_IN` (default `7d`), `PUBLIC_WEB_URL`, `TELEGRAM_BOT_TOKEN` (non-empty; startup fails fast otherwise).
+- **Encryption key (05 Connections):** `ENCRYPTION_KEY` — 64 hex chars (32 bytes) for AES-256-GCM provider-key encryption. **Required in production** (startup validation fails without it; load from SSM Parameter Store / Secrets Manager via the compute role, never `.env`). Optional in dev/test — when unset a key is derived from `JWT_SECRET`. **Future note:** changing/rotating the key makes existing `provider_connections.encrypted_api_key` rows unreadable; implement a key-version/dual-read migration before rotating.
 - **Auth/security:** `REGISTRATION_ENABLED` (default true dev/test, false production), `SWAGGER_USER`, `SWAGGER_PASSWORD`, `RATE_LIMIT_TTL_MS` (60000), `RATE_LIMIT_GLOBAL_MAX` (120), `RATE_LIMIT_LOGIN_MAX` (5), `RATE_LIMIT_REGISTER_MAX` (10), `RATE_LIMIT_TELEGRAM_AUTH_MAX` (10).
 - **Optional (Phase 2 / bot):** `OPENROUTER_BASE_URL`, `OPENROUTER_API_KEY`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET`, `PUBLIC_API_URL`, `USAGE_SYNC_CRON`, `BUDGET_CHECK_CRON`.
 - **Planned (not yet read by code — added with 05a / 14a / 18–19):**
@@ -350,7 +351,7 @@ Startup runs a zod schema over the environment (`ConfigModule.forRoot({ validate
 
 ## Security Notes
 
-- Encrypted secrets only: provider API keys AES-256-GCM server-side (key from env `ENCRYPTION_KEY`, derived from JWT_SECRET in dev).
+- Encrypted secrets only: provider API keys encrypted server-side with AES-256-GCM (`ApiKeyCipher`; stored as `v1.<iv>.<tag>.<ciphertext>` base64url, random 12-byte IV per key). Master key from `ENCRYPTION_KEY` — **required (64 hex / 32 bytes) in production**, derived from `JWT_SECRET` in dev/test when unset. Production value comes from SSM Parameter Store / Secrets Manager (see "AWS secrets & backups flow"), never `.env`. **Future note:** rotating `ENCRYPTION_KEY` requires a key-version/dual-read migration — changing it makes existing `encrypted_api_key` values unreadable. API never returns encrypted or decrypted keys.
 - Passwords hashed with argon2id. Telegram initData verified with HMAC (never trust client).
 - API never returns decrypted keys or raw JWT secrets. CORS locked to `PUBLIC_WEB_URL`.
 - **Env validation at bootstrap:** zod schema (`config/env.ts`) fails fast on missing/invalid vars; `JWT_SECRET` ≥ 32 chars and non-placeholder; `TELEGRAM_BOT_TOKEN` required (runtime empty-token workaround removed from `TelegramService`).

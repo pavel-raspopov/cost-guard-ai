@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   isRegistrationEnabled,
   parseTrustProxy,
+  resolveEncryptionKey,
   validateEnv,
 } from './env.js';
 
@@ -72,6 +73,57 @@ describe('validateEnv', () => {
     expect(() =>
       validateEnv({ ...VALID_ENV, REGISTRATION_ENABLED: 'maybe' }),
     ).toThrow(/REGISTRATION_ENABLED/);
+  });
+
+  it('accepts a missing ENCRYPTION_KEY in dev/test (derived from JWT_SECRET)', () => {
+    const env = validateEnv(VALID_ENV);
+    expect(env.ENCRYPTION_KEY).toBeUndefined();
+    expect(validateEnv({ ...VALID_ENV, NODE_ENV: 'test' }).ENCRYPTION_KEY).toBeUndefined();
+  });
+
+  it('accepts a 64-hex ENCRYPTION_KEY and rejects malformed ones', () => {
+    const key = 'ab'.repeat(32);
+    expect(validateEnv({ ...VALID_ENV, ENCRYPTION_KEY: key }).ENCRYPTION_KEY).toBe(key);
+    expect(() => validateEnv({ ...VALID_ENV, ENCRYPTION_KEY: 'not-hex' })).toThrow(
+      /ENCRYPTION_KEY/,
+    );
+    expect(() => validateEnv({ ...VALID_ENV, ENCRYPTION_KEY: 'ab'.repeat(31) })).toThrow(
+      /ENCRYPTION_KEY/,
+    );
+  });
+
+  it('requires ENCRYPTION_KEY in production', () => {
+    expect(() => validateEnv({ ...VALID_ENV, NODE_ENV: 'production' })).toThrow(
+      /ENCRYPTION_KEY/,
+    );
+    expect(() =>
+      validateEnv({ ...VALID_ENV, NODE_ENV: 'production', ENCRYPTION_KEY: 'cd'.repeat(32) }),
+    ).not.toThrow();
+  });
+});
+
+describe('resolveEncryptionKey', () => {
+  it('decodes an explicit 64-hex ENCRYPTION_KEY to 32 bytes', () => {
+    const key = '01'.repeat(32);
+    const resolved = resolveEncryptionKey({ NODE_ENV: 'production', ENCRYPTION_KEY: key });
+    expect(resolved.length).toBe(32);
+    expect(resolved[0]).toBe(1);
+    expect(resolved[31]).toBe(1);
+  });
+
+  it('derives a deterministic dev key from JWT_SECRET when unset', () => {
+    const a = resolveEncryptionKey({ NODE_ENV: 'development', JWT_SECRET: 'j'.repeat(40) });
+    const b = resolveEncryptionKey({ NODE_ENV: 'test', JWT_SECRET: 'j'.repeat(40) });
+    const c = resolveEncryptionKey({ NODE_ENV: 'development', JWT_SECRET: 'k'.repeat(40) });
+    expect(a.length).toBe(32);
+    expect(a.equals(b)).toBe(true);
+    expect(a.equals(c)).toBe(false);
+  });
+
+  it('refuses to derive in production', () => {
+    expect(() =>
+      resolveEncryptionKey({ NODE_ENV: 'production', JWT_SECRET: 'j'.repeat(40) }),
+    ).toThrow(/ENCRYPTION_KEY is required in production/);
   });
 });
 

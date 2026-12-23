@@ -8,6 +8,7 @@ import { validateEnv } from './config/env.js';
 import { buildThrottlerOptions } from './config/throttler.js';
 import { OriginGuard } from './common/guards/origin.guard.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { ConnectionsModule } from './modules/connections/connections.module.js';
 import { TelegramModule } from './modules/telegram/telegram.module.js';
 
 @Module({
@@ -18,6 +19,7 @@ import { TelegramModule } from './modules/telegram/telegram.module.js';
       useFactory: (config: ConfigService) => buildThrottlerOptions(config),
     }),
     AuthModule,
+    ConnectionsModule,
     TelegramModule,
   ],
 
