@@ -2,22 +2,22 @@
 
 ## Stack (locked)
 
-| Layer       | Tool                                                                              | Purpose                                                                                              |
-| ----------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Monorepo    | pnpm workspaces + Turborepo                                                       | Apps, shared lib, pipelined scripts                                                                  |
-| Web app     | Angular 22 (standalone, signals, **zoneless**)                                    | Dashboard + Telegram Mini App                                                                        |
-| Styling     | Tailwind CSS v4 `@theme` tokens                                                   | UI (dark-first)                                                                                      |
-| API         | NestJS 12 (ESM, TypeScript strict)                                                | REST + WS + bot webhook                                                                              |
-| Validation  | zod (in `libs/shared`)                                                            | DTOs shared by both apps                                                                             |
-| Database    | PostgreSQL 17 + Drizzle ORM 0.45                                                  | Schema, queries, migrations (`drizzle-kit`)                                                          |
-| Telegram    | `@telegram-apps/sdk` 3.x (Mini App) + grammY (bot)                                | Mobile surface + alerts                                                                              |
-| Money       | integer µUSD (micro-dollars, bigint)                                              | One unit across ledger, budgets, forecasts                                                           |
-| Tests       | Vitest 4                                                                          | Unit + component + integration                                                                       |
-| Delivery    | Docker Compose (dev/prod) + k8s manifests + GitHub Actions                        | Local → prod-like → optional k3s                                                                     |
-| Jobs/Queue  | Redis 7 + BullMQ (implemented 05a; budget-check/alert-delivery hardening in 12) | `usage-sync` BullMQ 6 Job Scheduler/queue/worker, retry/backoff, delayed retries, distributed lock; Redis also shared rate-limit store and `/health` dependency; budget-check/alert-delivery + Telegram retry land in 12; optional aggregate cache + JWT `jti` denylist remain deferred |
-| Analytics   | GraphQL (`@nestjs/graphql` code-first + DataLoader) — **planned** (14a)           | Read-only BFF for dashboard / Mini App analytics; REST stays for auth, webhooks, Mini App auth, writes |
-| Cloud (AWS) | S3, SSM Parameter Store / Secrets Manager, IAM via GitHub OIDC, ECR — **planned** (18–19) | Nightly `pg_dump` backups + CSV export/import, prod secrets, keyless deploy, images          |
-| IaC         | Terraform + LocalStack — **planned** (19)                                         | All AWS infra as code; S3/SSM/IAM emulated locally and in CI                                         |
+| Layer       | Tool                                                                                      | Purpose                                                                                                                                                                                                                                                                                 |
+| ----------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Monorepo    | pnpm workspaces + Turborepo                                                               | Apps, shared lib, pipelined scripts                                                                                                                                                                                                                                                     |
+| Web app     | Angular 22 (standalone, signals, **zoneless**)                                            | Dashboard + Telegram Mini App                                                                                                                                                                                                                                                           |
+| Styling     | Tailwind CSS v4 `@theme` tokens                                                           | UI (dark-first)                                                                                                                                                                                                                                                                         |
+| API         | NestJS 12 (ESM, TypeScript strict)                                                        | REST + WS + bot webhook                                                                                                                                                                                                                                                                 |
+| Validation  | zod (in `libs/shared`)                                                                    | DTOs shared by both apps                                                                                                                                                                                                                                                                |
+| Database    | PostgreSQL 17 + Drizzle ORM 0.45                                                          | Schema, queries, migrations (`drizzle-kit`)                                                                                                                                                                                                                                             |
+| Telegram    | `@telegram-apps/sdk` 3.x (Mini App) + grammY (bot)                                        | Mobile surface + alerts                                                                                                                                                                                                                                                                 |
+| Money       | integer µUSD (micro-dollars, bigint)                                                      | One unit across ledger, budgets, forecasts                                                                                                                                                                                                                                              |
+| Tests       | Vitest 4                                                                                  | Unit + component + integration                                                                                                                                                                                                                                                          |
+| Delivery    | Docker Compose (dev/prod) + k8s manifests + GitHub Actions                                | Local → prod-like → optional k3s                                                                                                                                                                                                                                                        |
+| Jobs/Queue  | Redis 7 + BullMQ (implemented 05a; budget-check/alert-delivery hardening in 12)           | `usage-sync` BullMQ 6 Job Scheduler/queue/worker, retry/backoff, delayed retries, distributed lock; Redis also shared rate-limit store and `/health` dependency; budget-check/alert-delivery + Telegram retry land in 12; optional aggregate cache + JWT `jti` denylist remain deferred |
+| Analytics   | GraphQL (`@nestjs/graphql` code-first + DataLoader) — **planned** (14a)                   | Read-only BFF for dashboard / Mini App analytics; REST stays for auth, webhooks, Mini App auth, writes                                                                                                                                                                                  |
+| Cloud (AWS) | S3, SSM Parameter Store / Secrets Manager, IAM via GitHub OIDC, ECR — **planned** (18–19) | Nightly `pg_dump` backups + CSV export/import, prod secrets, keyless deploy, images                                                                                                                                                                                                     |
+| IaC         | Terraform + LocalStack — **planned** (19)                                                 | All AWS infra as code; S3/SSM/IAM emulated locally and in CI                                                                                                                                                                                                                            |
 
 **Planned** rows are owner-approved additions recorded 2026-12-21; they are **not implemented yet** and nothing in the current code depends on them. The Jobs/Queue row is now **implemented for the 05a `usage-sync` slice** (see "Job queue"); budget-check/alert-delivery and the remaining planned rows (GraphQL 14a, AWS 18–19) are still planned. See Flows (Job queue, GraphQL read-BFF, AWS secrets/backups), Delivery Tiers, and "Considered and rejected".
 
@@ -139,16 +139,16 @@ Indexes: `(user_id)`, unique `(user_id, lower(name))` — subscription names are
 
 ### `alert_events`
 
-| Column        | Type              | Notes                                                               |
-| ------------- | ----------------- | ------------------------------------------------------------------- |
-| id            | uuid PK           |                                                                     |
-| budget_id     | uuid FK → budgets |                                                                     |
-| user_id       | uuid FK           |                                                                     |
-| threshold_pct | integer           |                                                                     |
-| period_key    | text              | budget period key: `'2026-12'` (monthly) / `'2026-W51'` (weekly)    |
-| message       | text              |                                                                     |
-| delivered_at  | timestamptz       | when the alert was delivered (not part of the dedupe key)           |
-| created_at    | timestamptz       |                                                                     |
+| Column        | Type              | Notes                                                            |
+| ------------- | ----------------- | ---------------------------------------------------------------- |
+| id            | uuid PK           |                                                                  |
+| budget_id     | uuid FK → budgets |                                                                  |
+| user_id       | uuid FK           |                                                                  |
+| threshold_pct | integer           |                                                                  |
+| period_key    | text              | budget period key: `'2026-12'` (monthly) / `'2026-W51'` (weekly) |
+| message       | text              |                                                                  |
+| delivered_at  | timestamptz       | when the alert was delivered (not part of the dedupe key)        |
+| created_at    | timestamptz       |                                                                  |
 
 `period_key` is computed from the budget `period` + the user's `timezone` (monthly `YYYY-MM`, weekly ISO `YYYY-Www`) and stored on insert. Unique index `alert_events_budget_threshold_period_idx` on `(budget_id, threshold_pct, period_key)` — one alert per threshold per budget period; re-runs / restarts never duplicate (the previous full-`delivered_at` index could not dedupe a period). Migration: `drizzle/0001_premium_pyro.sql`.
 
@@ -219,6 +219,17 @@ DELETE /budgets/:id             → 204 hard delete (alert_events cascade via FK
 - Spend (`budgets/budget-status.ts`, exact integer µUSD): `total` = usage_transactions in period + active subscriptions normalized to period (all categories); `provider` = usage only where `provider = scope_ref`; `category` = active subscriptions only where `category = scope_ref` (usage rows have no subscription category). Inactive subscriptions are ignored. `/budgets/status` fetches active subscriptions + usage rows over the union of all budgets' current period bounds in one pair of queries, then evaluates each budget in memory.
 - Thresholds/status: crossed iff `spent * 100 >= threshold * limit` (BigInt); `thresholdsCrossed` sorted asc; `nextThresholdPct` smallest uncrossed or null; `pctUsed` is a 2-dp display percentage (not used for threshold math); `remainingMicroUsd = limit - spent` may be negative; `status = over` at 100% of limit, `warning` if any threshold crossed, else `ok`.
 - No migration (tables already existed), no new deps. `ZodBody` documents request schemas with `z.toJSONSchema(schema, { io: 'input' })` so transform-bearing schemas (thresholds sort) work in Swagger.
+- **Web consumers (11, implemented):** `/dashboard/budgets` (`BudgetsService` GETs `/budgets` + `/budgets/status`; local mutation + best-effort status refresh; `AlertsService` GETs `/alerts`; `BudgetFormDialog` reused `cg-dialog`; delete locally drops cached alert rows) and Overview's live budget card (first active budget from `/budgets/status`, independent loading/error). Layout ticker stays empty until item 12.
+
+### Alerts read API (11, implemented)
+
+```
+GET /alerts?limit=   → { alerts: AlertEvent[] } (newest first: deliveredAt desc, createdAt desc, id desc; limit 1..200 default 50)
+```
+
+- Shared DTOs (`libs/shared/src/dto.ts`): `alertListQuerySchema` (coerced int limit 1..200 default 50), `alertEventSchema` (`id`, `budgetId`, `budgetName` via join with `budgets`, `thresholdPct`, `periodKey`, `message`, `deliveredAt`, `createdAt`), `alertListResponseSchema`.
+- `apps/api/src/modules/alerts/` — `AlertsController` (`GET /alerts`, `JwtAuthGuard`, `ZodValidationPipe` on query, response parsed via shared schema), `AlertsService` (Drizzle select joining `budgets` for `budgetName`, `where alertEvents.userId = user.id`, newest-first order, `limit`), `AlertsModule` registered in `app.module.ts` and exporting `AlertsService` for item 12.
+- Read-only: no writes/ack in 11. Item 12 adds the producer (`alert_events` inserts + Telegram delivery); deleting a budget cascades its `alert_events` rows via FK.
 
 ### Telegram alert pipeline
 
@@ -323,18 +334,18 @@ Mini App: initTelegramWebApp() → init({ credentials })
 
 ## API Surface (NestJS modules)
 
-| Module        | Endpoints (prefix)                                                         |
-| ------------- | -------------------------------------------------------------------------- |
-| auth          | `/auth/*` register, login, logout, me                                      |
-| users         | `/users/:id` profile, linkTelegram                                         |
-| connections   | `/connections` CRUD + `/connections/:id/sync`                              |
-| usage         | `GET /usage` (paginated list + filters), `GET /usage/aggregates` (day/model/provider), `POST /usage` (manual entry), `GET /usage/export.csv` |
-| subscriptions | `/subscriptions` CRUD + `/subscriptions/rollup`                            |
-| budgets       | `/budgets` CRUD + `/budgets/status`                                        |
-| alerts        | `/alerts` list, ack                                                        |
-| telegram      | `/telegram/auth`, WS + bot webhook `/telegram/bot`                         |
-| forecast      | `/forecast/overview`                                                       |
-| graphql (**planned 14a**) | `/api/v1/graphql` — read-only BFF (queries only, no mutations; gated by `GRAPHQL_ENABLED`) |
+| Module                    | Endpoints (prefix)                                                                                                                           |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| auth                      | `/auth/*` register, login, logout, me                                                                                                        |
+| users                     | `/users/:id` profile, linkTelegram                                                                                                           |
+| connections               | `/connections` CRUD + `/connections/:id/sync`                                                                                                |
+| usage                     | `GET /usage` (paginated list + filters), `GET /usage/aggregates` (day/model/provider), `POST /usage` (manual entry), `GET /usage/export.csv` |
+| subscriptions             | `/subscriptions` CRUD + `/subscriptions/rollup`                                                                                              |
+| budgets                   | `/budgets` CRUD + `/budgets/status`                                                                                                          |
+| alerts                    | `GET /alerts` list (implemented 11, read-only); ack planned                                                                                  |
+| telegram                  | `/telegram/auth`, WS + bot webhook `/telegram/bot`                                                                                           |
+| forecast                  | `/forecast/overview`                                                                                                                         |
+| graphql (**planned 14a**) | `/api/v1/graphql` — read-only BFF (queries only, no mutations; gated by `GRAPHQL_ENABLED`)                                                   |
 
 GraphQL (planned) is served alongside REST at `/api/v1/graphql`; **writes, auth, webhooks and Mini App auth remain REST-only.**
 
@@ -387,10 +398,10 @@ Startup runs a zod schema over the environment (`ConfigModule.forRoot({ validate
 
 ## Considered and rejected
 
-| Tech | Decision | Reason |
-| ---- | -------- | ------ |
+| Tech         | Decision                      | Reason                                                                                                                                                                        |
+| ------------ | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **RabbitMQ** | **Rejected** for this product | Single-user personal tool (hourly cron, hundreds of rows/day); retry/delayed jobs/distributed lock are already covered by BullMQ. No multi-consumer or routing-exchange need. |
-| **Kafka** | **Rejected** for this product | No event-stream, replay, or multi-consumer requirement; adopting it would force an event-sourcing detour for a ledger that is fine as Postgres rows. |
+| **Kafka**    | **Rejected** for this product | No event-stream, replay, or multi-consumer requirement; adopting it would force an event-sourcing detour for a ledger that is fine as Postgres rows.                          |
 
 **Consider later only if a scale/replay need is proven** (e.g. multi-tenant fan-out, event replay, many independent consumers). Until then do not propose RabbitMQ/Kafka as an improvement; the queue is Redis + BullMQ (implemented 05a for `usage-sync`, extended in 12).
 

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  alertEventSchema,
+  alertListQuerySchema,
+  alertListResponseSchema,
   authUserSchema,
   budgetListResponseSchema,
   budgetResponseSchema,
@@ -573,5 +576,38 @@ describe('budget schemas', () => {
       ],
     };
     expect(budgetStatusListResponseSchema.parse(envelope)).toEqual(envelope);
+  });
+});
+
+describe('alert schemas', () => {
+  const ALERT = {
+    id: UUID,
+    budgetId: '6a1d3f9b-2c4e-4d6f-8a70-9b1c2d3e4f50',
+    budgetName: 'Total monthly',
+    thresholdPct: 80,
+    periodKey: '2026-12',
+    message: 'Total monthly reached 80% of its limit',
+    deliveredAt: '2026-12-25T10:00:00.000Z',
+    createdAt: '2026-12-25T10:00:00.000Z',
+  };
+
+  it('parses a valid alert envelope and rejects bad fields', () => {
+    expect(alertEventSchema.parse(ALERT)).toEqual(ALERT);
+    expect(alertListResponseSchema.parse({ alerts: [ALERT] }).alerts).toHaveLength(1);
+    expect(alertEventSchema.safeParse({ ...ALERT, thresholdPct: 0 }).success).toBe(false);
+    expect(alertEventSchema.safeParse({ ...ALERT, thresholdPct: 101 }).success).toBe(false);
+    expect(alertEventSchema.safeParse({ ...ALERT, id: 'not-a-uuid' }).success).toBe(false);
+    expect(alertEventSchema.safeParse({ ...ALERT, budgetName: '' }).success).toBe(false);
+    expect(alertEventSchema.safeParse({ ...ALERT, deliveredAt: 'nope' }).success).toBe(false);
+    expect(alertEventSchema.safeParse({ ...ALERT, message: '' }).success).toBe(false);
+  });
+
+  it('alertListQuerySchema defaults limit to 50, coerces a numeric string, and bounds it', () => {
+    expect(alertListQuerySchema.parse({})).toEqual({ limit: 50 });
+    expect(alertListQuerySchema.parse({ limit: '25' })).toEqual({ limit: 25 });
+    expect(alertListQuerySchema.safeParse({ limit: 0 }).success).toBe(false);
+    expect(alertListQuerySchema.safeParse({ limit: 201 }).success).toBe(false);
+    expect(alertListQuerySchema.safeParse({ limit: 1.5 }).success).toBe(false);
+    expect(alertListQuerySchema.safeParse({ limit: 'abc' }).success).toBe(false);
   });
 });

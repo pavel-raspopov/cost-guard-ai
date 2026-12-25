@@ -106,7 +106,13 @@ export async function run({ browser, root, apiUrl, webUrl }) {
     await page.setViewport({ width: 375, height: 812 });
     for (const path of ['/dashboard', '/dashboard/usage', '/dashboard/settings']) {
       await page.goto(`${webUrl}${path}`, { waitUntil: 'domcontentloaded' });
-      await page.waitForFunction(() => (document.body.textContent ?? '').length > 20);
+      // Wait for the exact layout contract asserted below — the auth guard's
+      // /auth/me call can still be in flight after domcontentloaded.
+      await page.waitForSelector('nav[aria-label="Dashboard mobile"]', { visible: true });
+      await page.waitForFunction(() => Boolean(document.querySelector('main router-outlet + *')));
+      await page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+      );
       const layout = await page.evaluate(() => {
         const nav = document.querySelector('nav[aria-label="Dashboard mobile"]');
         const rect = nav?.getBoundingClientRect();

@@ -406,3 +406,26 @@ export const budgetStatusListResponseSchema = z.object({
   budgets: z.array(budgetStatusSchema),
 });
 export type BudgetStatusListResponse = z.infer<typeof budgetStatusListResponseSchema>;
+
+// ---- alerts ----
+export const alertListQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+export type AlertListQuery = z.infer<typeof alertListQuerySchema>;
+
+export const alertEventSchema = z.object({
+  id: z.string().uuid(),
+  budgetId: z.string().uuid(),
+  budgetName: z.string().min(1).max(80),
+  thresholdPct: z.number().int().min(1).max(100),
+  periodKey: z.string().min(1),
+  message: z.string().min(1),
+  deliveredAt: isoDateTime,
+  createdAt: isoDateTime,
+});
+export type AlertEvent = z.infer<typeof alertEventSchema>;
+
+export const alertListResponseSchema = z.object({
+  alerts: z.array(alertEventSchema),
+});
+export type AlertListResponse = z.infer<typeof alertListResponseSchema>;

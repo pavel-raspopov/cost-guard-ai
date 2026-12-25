@@ -41,7 +41,7 @@ const NAV = [
             </a>
           }
         </nav>
-        <p class="mt-auto px-3 text-xs text-ink-3">Phase 3 · live data</p>
+        <p class="mt-auto px-3 text-xs text-ink-3">Phase 4 · live data</p>
       </aside>
 
       <div class="flex min-w-0 flex-1 flex-col">

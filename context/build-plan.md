@@ -78,9 +78,9 @@ Mirrors `context/project-brief.md`. Update `progress-tracker.md` after each item
 
 **Logic:** CRUD + `/budgets/status` (spend vs limit + thresholds per scope/period). Shipped as `GET/POST /budgets`, `GET/PATCH/DELETE /budgets/:id`, `GET /budgets/status` (all user budgets active-first; spend in user timezone: `total` = usage + active subscriptions normalized to period, `provider` = usage for provider, `category` = active subscriptions for category; period keys `YYYY-MM` / ISO `YYYY-Www`; exact BigInt threshold crossings; `status ok|warning|over`; `remainingMicroUsd` may go negative); partial `PATCH` with merged scope/scopeRef validation, `thresholds` sorted unique 1..100 default `[50,80,100]`, hard delete 204 cascading `alert_events`; shared zod contracts + `toPeriodMicroUsd`; `ZodBody` documents input schemas (`io:'input'`); QA `phase4-budgets` suite; no migration, no new deps.
 
-### 11 Budgets UI
+### 11 Budgets UI — done 2026-12-25
 
-**UI:** budgets list w/ progress meters, create/edit dialog, alert history.
+**UI:** live `/dashboard/budgets` replacing the placeholder: budget cards with `cg-progress-bar` spend meters, status badge (`On track`/`Warning`/`Over budget`, neutral `Inactive`), spent/limit/pct, remaining or over, period range + period key, next-alert/thresholds, `cg-budget-form` create/edit dialog (shared-schema validation, comma-separated thresholds, scope provider/category selects, changed-fields-only PATCH), Deactivate/Activate via `PATCH { isActive }`, delete confirm `cg-dialog` (FK cascades `alert_events`, local `dropBudget`), independent alert history card (`GET /alerts`, empty state, `overflow-x-auto` table), error/loading/no-fake-data seams. Overview gets a live Budget card (first active budget status + progress + remaining, `No budget yet`/`No active budget` CTAs, independent error + Retry); layout footer `Phase 4 · live data`, ticker still `No alerts` until 12. Read-only `GET /alerts` (shared alert contracts, ownership, newest first, `budgetName` join, limit 1..200 default 50) + QA `phase4-budgets-ui` and alerts checks in `phase4-budgets`.
 
 ### 12 Bot + alert pipeline
 
@@ -146,7 +146,7 @@ Mirrors `context/project-brief.md`. Update `progress-tracker.md` after each item
 - [x] 08 Subscriptions API
 - [x] 09 Subscriptions UI
 - [x] 10 Budgets API
-- [ ] 11 Budgets UI
+- [x] 11 Budgets UI
 - [ ] 12 Bot + alert pipeline
 - [ ] 13 Mini App live
 - [ ] 14 Forecast API + card

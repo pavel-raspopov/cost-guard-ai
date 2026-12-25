@@ -11,6 +11,7 @@ import { OriginGuard } from './common/guards/origin.guard.js';
 import { REDIS_CLIENT } from './common/redis/redis.constants.js';
 import { RedisModule } from './common/redis/redis.module.js';
 import { RedisThrottlerStorage } from './common/redis/redis-throttler.storage.js';
+import { AlertsModule } from './modules/alerts/alerts.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { BudgetsModule } from './modules/budgets/budgets.module.js';
 import { ConnectionsModule } from './modules/connections/connections.module.js';
@@ -36,6 +37,7 @@ import { UsageModule } from './modules/usage/usage.module.js';
     UsageModule,
     SubscriptionsModule,
     BudgetsModule,
+    AlertsModule,
   ],
 
   controllers: [AppController],

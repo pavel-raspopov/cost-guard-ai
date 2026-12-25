@@ -821,6 +821,63 @@ export async function run({ root, apiUrl, webUrl }) {
     console.log(
       '  ✓ DELETE 204 empty; row + alert_events cascaded; repeat/GET 404; list/status exclude it',
     );
+
+    // 10. Alerts read API: empty list, auth/validation, seeded row via shared schema, isolation.
+    const emptyAlertsRes = await getPath('/alerts');
+    assert.equal(emptyAlertsRes.status, 200);
+    const emptyAlerts = shared.alertListResponseSchema.parse(await emptyAlertsRes.json());
+    assert.deepEqual(emptyAlerts, { alerts: [] });
+
+    const unauthAlertsRes = await fetch(`${apiUrl}/alerts`);
+    await unauthAlertsRes.text();
+    assert.equal(unauthAlertsRes.status, 401, 'unauthenticated GET /alerts returns 401');
+
+    for (const badLimit of ['0', '201', 'abc']) {
+      const res = await getPath(`/alerts?limit=${badLimit}`);
+      await res.text();
+      assert.equal(res.status, 400, `GET /alerts?limit=${badLimit} returns 400`);
+    }
+
+    const [seededAlertId] = query(
+      `insert into alert_events (budget_id, user_id, threshold_pct, period_key, message) values ('${totalMonthly.id}', '${userId}', 80, '${expected.monthly.periodKey}', 'qa alert') returning id`,
+    );
+    assert.ok(seededAlertId, 'seeded alert_events row has an id');
+    assert.equal(
+      Number(query(`select count(*) from alert_events where user_id = '${userId}'`)[0]),
+      1,
+      'one alert_events row stored for QA user',
+    );
+
+    const alertsRes = await getPath('/alerts?limit=10');
+    assert.equal(alertsRes.status, 200);
+    const alertsEnvelope = shared.alertListResponseSchema.parse(await alertsRes.json());
+    assert.equal(alertsEnvelope.alerts.length, 1);
+    const [seededAlert] = alertsEnvelope.alerts;
+    assert.equal(seededAlert.id, seededAlertId);
+    assert.equal(seededAlert.budgetId, totalMonthly.id);
+    assert.equal(seededAlert.budgetName, 'Total monthly');
+    assert.equal(seededAlert.thresholdPct, 80);
+    assert.equal(seededAlert.periodKey, expected.monthly.periodKey);
+    assert.equal(seededAlert.message, 'qa alert');
+    assertIsoTimestamp(seededAlert.deliveredAt, 'seeded alert deliveredAt');
+    assertIsoTimestamp(seededAlert.createdAt, 'seeded alert createdAt');
+
+    const secondAlertsRes = await getPath('/alerts', secondCookie);
+    assert.equal(secondAlertsRes.status, 200);
+    assert.deepEqual(shared.alertListResponseSchema.parse(await secondAlertsRes.json()), {
+      alerts: [],
+    });
+
+    const defaultAlertsRes = await getPath('/alerts');
+    assert.equal(defaultAlertsRes.status, 200);
+    assert.equal(
+      shared.alertListResponseSchema.parse(await defaultAlertsRes.json()).alerts.length,
+      1,
+      'default GET /alerts returns the seeded row',
+    );
+    console.log(
+      '  ✓ GET /alerts empty/401/400; seeded alert parsed with budgetName + periodKey; second user gets []',
+    );
   } finally {
     const userIds = [userId, secondUserId].filter(Boolean);
     for (const id of userIds) query(`delete from users where id = '${id}'`);

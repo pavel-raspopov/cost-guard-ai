@@ -30,9 +30,8 @@ export const routes: Routes = [
       },
       {
         path: 'budgets',
-        component: Placeholder,
+        loadComponent: () => import('./dashboard/budgets').then((m) => m.BudgetsPage),
         title: 'Budgets — CostGuard AI',
-        data: { phase: 'Phase 4' },
       },
       {
         path: 'settings',
