@@ -62,9 +62,9 @@ Mirrors `context/project-brief.md`. Update `progress-tracker.md` after each item
 
 ## Phase 3 — Subscriptions
 
-### 08 Subscriptions API
+### 08 Subscriptions API — done 2026-12-25
 
-**Logic:** CRUD + monthly rollup (µUSD/mo normalization, active only).
+**Logic:** CRUD + monthly rollup (µUSD/mo normalization, active only). Shipped as `GET/POST /subscriptions`, `GET/PATCH/DELETE /subscriptions/:id`, `GET /subscriptions/rollup` (active-only `{ monthlyTotalMicroUsd, activeCount, byCategory }`), shared zod contracts incl. computed `monthlyMicroUsd`, `PATCH` partial with `nextRenewalAt: null` clear, hard-delete 204, user-scoped 404 ownership + `phase3-subscriptions` QA suite; no migration, no new deps.
 
 ### 09 Subscriptions UI
 
@@ -143,7 +143,7 @@ Mirrors `context/project-brief.md`. Update `progress-tracker.md` after each item
 - [x] 05a Async jobs (Redis + BullMQ) — `usage-sync` done; `budget-check`/`alert-delivery` hardening in 12
 - [x] 06 Usage aggregation API
 - [x] 07 Dashboard on real data
-- [ ] 08 Subscriptions API
+- [x] 08 Subscriptions API
 - [ ] 09 Subscriptions UI
 - [ ] 10 Budgets API
 - [ ] 11 Budgets UI

@@ -214,20 +214,85 @@ export const usageListQuerySchema = checkRange(
 export type UsageListQuery = z.infer<typeof usageListQuerySchema>;
 
 // ---- subscriptions ----
-export const createSubscriptionSchema = z.object({
-  name: z.string().min(1).max(80),
-  vendor: z.string().max(80).optional(),
+const subscriptionPrice = usdString.refine((v) => {
+  try {
+    return usdToMicroUsd(v) > 0;
+  } catch {
+    return false;
+  }
+}, 'Amount must be > 0');
+
+const subscriptionFields = {
+  name: z.string().trim().min(1).max(80),
+  vendor: z.string().trim().max(80).nullable().optional(),
   category: z.enum(SUBSCRIPTION_CATEGORIES),
-  priceUsd: usdString,
-  currency: z.enum(['usd']).default('usd'),
+  priceUsd: subscriptionPrice,
+  currency: z.enum(['usd']),
   billingCycle: z.enum(BILLING_CYCLES),
-  nextRenewalAt: isoDate.optional(),
+  nextRenewalAt: isoDate.nullable().optional(),
+  isActive: z.boolean(),
+};
+
+export const createSubscriptionSchema = z.object({
+  ...subscriptionFields,
+  currency: z.enum(['usd']).default('usd'),
   isActive: z.boolean().default(true),
 });
 export type CreateSubscriptionInput = z.infer<typeof createSubscriptionSchema>;
 
-export const updateSubscriptionSchema = createSubscriptionSchema.partial();
+export const updateSubscriptionSchema = z
+  .object({
+    name: subscriptionFields.name.optional(),
+    vendor: subscriptionFields.vendor,
+    category: subscriptionFields.category.optional(),
+    priceUsd: subscriptionFields.priceUsd.optional(),
+    currency: subscriptionFields.currency.optional(),
+    billingCycle: subscriptionFields.billingCycle.optional(),
+    nextRenewalAt: subscriptionFields.nextRenewalAt,
+    isActive: subscriptionFields.isActive.optional(),
+  })
+  .refine((value) => Object.values(value).some((v) => v !== undefined), {
+    message: 'At least one field is required',
+  });
 export type UpdateSubscriptionInput = z.infer<typeof updateSubscriptionSchema>;
+
+export const subscriptionSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().min(1).max(80),
+  vendor: z.string().nullable(),
+  category: z.enum(SUBSCRIPTION_CATEGORIES),
+  priceMicroUsd: z.number().int().min(0),
+  monthlyMicroUsd: z.number().int().min(0),
+  currency: z.enum(['usd']),
+  billingCycle: z.enum(BILLING_CYCLES),
+  nextRenewalAt: isoDateTime.nullable(),
+  isActive: z.boolean(),
+  createdAt: isoDateTime,
+  updatedAt: isoDateTime,
+});
+export type Subscription = z.infer<typeof subscriptionSchema>;
+
+export const subscriptionResponseSchema = z.object({ subscription: subscriptionSchema });
+export type SubscriptionResponse = z.infer<typeof subscriptionResponseSchema>;
+
+export const subscriptionListResponseSchema = z.object({
+  subscriptions: z.array(subscriptionSchema),
+});
+export type SubscriptionListResponse = z.infer<typeof subscriptionListResponseSchema>;
+
+export const subscriptionCategoryRollupSchema = z.object({
+  category: z.enum(SUBSCRIPTION_CATEGORIES),
+  count: z.number().int().min(0),
+  monthlyMicroUsd: z.number().int().min(0),
+});
+export type SubscriptionCategoryRollup = z.infer<typeof subscriptionCategoryRollupSchema>;
+
+export const subscriptionRollupResponseSchema = z.object({
+  monthlyTotalMicroUsd: z.number().int().min(0),
+  activeCount: z.number().int().min(0),
+  byCategory: z.array(subscriptionCategoryRollupSchema),
+});
+export type SubscriptionRollupResponse = z.infer<typeof subscriptionRollupResponseSchema>;
 
 // ---- budgets ----
 export const createBudgetSchema = z.object({

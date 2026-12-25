@@ -14,6 +14,7 @@ import { RedisThrottlerStorage } from './common/redis/redis-throttler.storage.js
 import { AuthModule } from './modules/auth/auth.module.js';
 import { ConnectionsModule } from './modules/connections/connections.module.js';
 import { JobsModule } from './modules/jobs/jobs.module.js';
+import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module.js';
 import { TelegramModule } from './modules/telegram/telegram.module.js';
 import { UsageModule } from './modules/usage/usage.module.js';
 
@@ -32,6 +33,7 @@ import { UsageModule } from './modules/usage/usage.module.js';
     JobsModule,
     TelegramModule,
     UsageModule,
+    SubscriptionsModule,
   ],
 
   controllers: [AppController],

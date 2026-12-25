@@ -4,11 +4,16 @@ import {
   connectionListResponseSchema,
   connectionResponseSchema,
   connectionSchema,
+  createSubscriptionSchema,
   createUsageEntrySchema,
   loginSchema,
   registerSchema,
+  subscriptionListResponseSchema,
+  subscriptionResponseSchema,
+  subscriptionRollupResponseSchema,
   syncConnectionResponseSchema,
   telegramAuthResponseSchema,
+  updateSubscriptionSchema,
   usageAggregatesResponseSchema,
   usageEntryResponseSchema,
   usageEntrySchema,
@@ -189,7 +194,9 @@ describe('connection schemas', () => {
   });
 
   it('validates the list wrapper and sync response shapes', () => {
-    expect(connectionListResponseSchema.safeParse({ connections: [connection] }).success).toBe(true);
+    expect(connectionListResponseSchema.safeParse({ connections: [connection] }).success).toBe(
+      true,
+    );
     expect(connectionListResponseSchema.safeParse({ connections: 'nope' }).success).toBe(false);
     expect(
       syncConnectionResponseSchema.safeParse({
@@ -250,15 +257,13 @@ describe('usage entry schemas', () => {
 
   it('wraps entries in response envelopes', () => {
     expect(usageEntryResponseSchema.safeParse({ transaction: entry }).success).toBe(true);
-    expect(
-      usageListResponseSchema.safeParse({ transactions: [entry], total: 1 }).success,
-    ).toBe(true);
+    expect(usageListResponseSchema.safeParse({ transactions: [entry], total: 1 }).success).toBe(
+      true,
+    );
   });
 
   it('rejects a negative list total', () => {
-    expect(
-      usageListResponseSchema.safeParse({ transactions: [], total: -1 }).success,
-    ).toBe(false);
+    expect(usageListResponseSchema.safeParse({ transactions: [], total: -1 }).success).toBe(false);
   });
 });
 
@@ -326,14 +331,90 @@ describe('usage query schemas', () => {
   });
 
   it('rejects an inverted date range', () => {
+    expect(usageListQuerySchema.safeParse({ from: '2026-12-31', to: '2026-12-01' }).success).toBe(
+      false,
+    );
+    expect(usageRangeQuerySchema.safeParse({ from: '2026-12-31', to: '2026-12-01' }).success).toBe(
+      false,
+    );
+    expect(usageRangeQuerySchema.safeParse({ from: '2026-12-01', to: '2026-12-01' }).success).toBe(
+      true,
+    );
+  });
+});
+
+describe('subscription schemas', () => {
+  const SUB = {
+    id: '3f7b0a44-7a4f-4b62-9c53-9e6f1c9d2a01',
+    name: 'Cursor Pro',
+    vendor: 'Anysphere',
+    category: 'ai_tool',
+    priceMicroUsd: 20_000_000,
+    monthlyMicroUsd: 20_000_000,
+    currency: 'usd',
+    billingCycle: 'monthly',
+    nextRenewalAt: '2027-01-06T12:00:00.000Z',
+    isActive: true,
+    createdAt: '2026-12-25T10:00:00.000Z',
+    updatedAt: '2026-12-25T10:00:00.000Z',
+  };
+
+  it('createSubscriptionSchema trims name/vendor and applies defaults', () => {
+    const res = createSubscriptionSchema.parse({
+      name: '  Cursor Pro  ',
+      vendor: '  Anysphere ',
+      category: 'ai_tool',
+      priceUsd: '20.00',
+      billingCycle: 'monthly',
+    });
+    expect(res).toMatchObject({
+      name: 'Cursor Pro',
+      vendor: 'Anysphere',
+      currency: 'usd',
+      isActive: true,
+    });
+  });
+
+  it('createSubscriptionSchema rejects zero price, bad category/cycle/date', () => {
+    const base = { name: 'X', category: 'ai_tool', priceUsd: '1.00', billingCycle: 'monthly' };
+    expect(createSubscriptionSchema.safeParse({ ...base, priceUsd: '0' }).success).toBe(false);
+    expect(createSubscriptionSchema.safeParse({ ...base, priceUsd: '-1' }).success).toBe(false);
+    expect(createSubscriptionSchema.safeParse({ ...base, priceUsd: '1.1234567' }).success).toBe(
+      false,
+    );
+    expect(createSubscriptionSchema.safeParse({ ...base, category: 'nope' }).success).toBe(false);
+    expect(createSubscriptionSchema.safeParse({ ...base, billingCycle: 'daily' }).success).toBe(
+      false,
+    );
     expect(
-      usageListQuerySchema.safeParse({ from: '2026-12-31', to: '2026-12-01' }).success,
+      createSubscriptionSchema.safeParse({ ...base, nextRenewalAt: '2026-02-30' }).success,
     ).toBe(false);
+    expect(createSubscriptionSchema.safeParse({ ...base, currency: 'eur' }).success).toBe(false);
+  });
+
+  it('updateSubscriptionSchema is partial, allows null clears, rejects empty patch', () => {
+    expect(updateSubscriptionSchema.safeParse({}).success).toBe(false);
+    const res = updateSubscriptionSchema.parse({ nextRenewalAt: null, isActive: false });
+    expect(res).toEqual({ nextRenewalAt: null, isActive: false });
+    // defaults from create must NOT leak into a partial patch
+    expect(updateSubscriptionSchema.parse({ name: 'Renamed' })).toEqual({ name: 'Renamed' });
+    expect(updateSubscriptionSchema.safeParse({ priceUsd: '0' }).success).toBe(false);
+  });
+
+  it('response schemas parse envelopes and reject negative money', () => {
+    expect(subscriptionResponseSchema.parse({ subscription: SUB }).subscription.id).toBe(SUB.id);
     expect(
-      usageRangeQuerySchema.safeParse({ from: '2026-12-31', to: '2026-12-01' }).success,
+      subscriptionListResponseSchema.parse({ subscriptions: [SUB] }).subscriptions,
+    ).toHaveLength(1);
+    expect(
+      subscriptionResponseSchema.safeParse({ subscription: { ...SUB, monthlyMicroUsd: -1 } })
+        .success,
     ).toBe(false);
-    expect(
-      usageRangeQuerySchema.safeParse({ from: '2026-12-01', to: '2026-12-01' }).success,
-    ).toBe(true);
+    const rollup = {
+      monthlyTotalMicroUsd: 20_000_000,
+      activeCount: 1,
+      byCategory: [{ category: 'ai_tool', count: 1, monthlyMicroUsd: 20_000_000 }],
+    };
+    expect(subscriptionRollupResponseSchema.parse(rollup)).toEqual(rollup);
   });
 });
