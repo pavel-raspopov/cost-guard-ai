@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import {
+  buildSubscriptionRollup,
   createSubscriptionSchema,
   subscriptionListResponseSchema,
   subscriptionResponseSchema,
@@ -72,6 +73,7 @@ export class SubscriptionsService {
     );
     const { subscription } = subscriptionResponseSchema.parse(raw);
     this.subscriptionsSignal.update((list) => sortSubscriptions([...list, subscription]));
+    this.recomputeRollup();
     await this.refreshRollup();
     return subscription;
   }
@@ -87,6 +89,7 @@ export class SubscriptionsService {
     this.subscriptionsSignal.update((list) =>
       sortSubscriptions(list.map((item) => (item.id === subscription.id ? subscription : item))),
     );
+    this.recomputeRollup();
     await this.refreshRollup();
     return subscription;
   }
@@ -98,13 +101,27 @@ export class SubscriptionsService {
       }),
     );
     this.subscriptionsSignal.update((list) => list.filter((item) => item.id !== id));
+    this.recomputeRollup();
     await this.refreshRollup();
   }
 
+  /**
+   * Derive the rollup from the already-parsed list so a mutation never rejects
+   * after the server committed it. The server refresh below overwrites this when
+   * it succeeds; `load()` remains the strict full-state fetch.
+   */
+  private recomputeRollup(): void {
+    this.rollupSignal.set(buildSubscriptionRollup(this.subscriptionsSignal()));
+  }
+
   private async refreshRollup(): Promise<void> {
-    const raw = await firstValueFrom(
-      this.http.get<unknown>(`${this.baseUrl}/subscriptions/rollup`, { withCredentials: true }),
-    );
-    this.rollupSignal.set(subscriptionRollupResponseSchema.parse(raw));
+    try {
+      const raw = await firstValueFrom(
+        this.http.get<unknown>(`${this.baseUrl}/subscriptions/rollup`, { withCredentials: true }),
+      );
+      this.rollupSignal.set(subscriptionRollupResponseSchema.parse(raw));
+    } catch {
+      // Best-effort only: keep the locally derived rollup instead of failing the mutation.
+    }
   }
 }

@@ -17,7 +17,7 @@ Update **after** every feature. Status: `planned` → `shipped`. When shipping, 
 | `cg-alert-ticker` | shipped | top-bar severity ticker                        | `AlertTickerItem[]`; severity dot + uppercase label              |
 | `cg-table`        | planned | sortable table w/ zebra + numeric alignment    | top-models uses plain `<table>` for now                          |
 | `cg-toast`        | planned | transient feedback (synced, saved)             |                                                                  |
-| `cg-dialog`       | shipped | confirm/quick-entry modal (a11y)               | `shared/cg-dialog.ts`; native `<dialog>`, `open`/`title`/`dismissible` inputs, `closed` output via close/Escape/backdrop |
+| `cg-dialog`       | shipped | confirm/quick-entry modal (a11y)               | `shared/cg-dialog.ts`; native `<dialog>` centered via `m-auto` (Tailwind preflight resets UA margin), `open`/`title`/`dismissible` inputs, `closed` output via close/Escape/backdrop |
 
 ## Dashboard pages (`apps/web/src/app/dashboard/`)
 

@@ -208,10 +208,7 @@ describe('SubscriptionsPage', () => {
     setInput(el, 'input[name="priceUsd"]', '25.00');
     (el.querySelector('dialog[open] button[type="submit"]') as HTMLButtonElement).click();
     await flush(fixture);
-    expect(subsMock.update).toHaveBeenCalledWith(
-      SUB.id,
-      expect.objectContaining({ name: 'Cursor Pro', priceUsd: '25.00', vendor: 'Anysphere' }),
-    );
+    expect(subsMock.update).toHaveBeenCalledWith(SUB.id, { priceUsd: '25.00' });
 
     (el.querySelector('[aria-label="Deactivate Cursor Pro"]') as HTMLButtonElement).click();
     await flush(fixture);
@@ -244,12 +241,15 @@ describe('SubscriptionsPage', () => {
     expect(el.querySelector('[role="status"]')?.textContent).toContain('Deleted');
   });
 
-  it('shows the API error banner + Retry when loading fails, and recovers', async () => {
+  it('shows the API error banner + Retry when loading fails without fake zero data, and recovers', async () => {
     subsMock.load = vi.fn(async () => {
       throw { error: { message: 'Subscriptions unavailable' }, status: 500 };
     });
     const { fixture, el } = await render();
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('Subscriptions unavailable');
+    expect(el.textContent).not.toContain('$0.00');
+    expect(el.textContent).not.toContain('No subscriptions yet');
+    expect(el.textContent).not.toContain('No active subscriptions yet.');
     subsMock.load = vi.fn(async () => {
       rollupSignal.set(ZERO_ROLLUP);
     });
@@ -259,5 +259,7 @@ describe('SubscriptionsPage', () => {
     retry.click();
     await flush(fixture);
     expect(el.querySelector('[role="alert"]')).toBeNull();
+    expect(el.textContent).toContain('$0.00');
+    expect(el.textContent).toContain('No subscriptions yet');
   });
 });

@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "subscriptions_user_id_name_lower_idx" ON "subscriptions" USING btree ("user_id",lower("name"));

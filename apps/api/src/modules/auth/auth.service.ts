@@ -1,8 +1,14 @@
 import * as argon2 from 'argon2';
-import { ConflictException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { eq } from 'drizzle-orm';
 import type { RegisterInput } from '@costguard/shared';
+import { isUniqueViolation } from '../../common/utils/pg-errors.js';
 import { DB } from '../../db/db.module.js';
 import type { Db } from '../../db/client.js';
 import { users, type User } from '../../db/schema.js';
@@ -50,13 +56,10 @@ export class AuthService {
         .returning();
     } catch (err) {
       // Two concurrent registrations for the same email: the unique index wins.
-      if (
-        err &&
-        typeof err === 'object' &&
-        'code' in err &&
-        (err as { code?: unknown }).code === '23505'
-      ) {
-        throw new ConflictException('An account with this email already exists');
+      if (isUniqueViolation(err)) {
+        throw new ConflictException(
+          'An account with this email already exists',
+        );
       }
       throw err;
     }
@@ -66,7 +69,10 @@ export class AuthService {
     return this.toSessionUser(row);
   }
 
-  async validateUser(email: string, password: string): Promise<AuthSessionUser> {
+  async validateUser(
+    email: string,
+    password: string,
+  ): Promise<AuthSessionUser> {
     const normalizedEmail = email.trim().toLowerCase();
     const row = await this.db.query.users.findFirst({
       where: eq(users.email, normalizedEmail),

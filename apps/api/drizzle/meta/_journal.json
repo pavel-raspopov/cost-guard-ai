@@ -15,6 +15,13 @@
       "when": 1797869734264,
       "tag": "0001_premium_pyro",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798195890664,
+      "tag": "0002_unknown_vengeance",
+      "breakpoints": true
     }
   ]
 }

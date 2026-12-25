@@ -120,6 +120,8 @@ Indexes: `(user_id, occurred_at desc)`, `(connection_id, occurred_at)`.
 | is_active               | bool default true    |                                              |
 | created_at / updated_at | timestamptz          |                                              |
 
+Indexes: `(user_id)`, unique `(user_id, lower(name))` — subscription names are unique per user, case-insensitive (`23505` maps to 409 Conflict).
+
 ### `budgets`
 
 | Column                  | Type                          | Notes                               |

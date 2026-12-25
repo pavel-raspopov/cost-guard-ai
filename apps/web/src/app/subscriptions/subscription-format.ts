@@ -48,26 +48,37 @@ function parseDate(iso: string): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-/** Short table date in the user's timezone; year included only when it differs from `now`. */
+/**
+ * Calendar day of a date-only renewal value (API anchors it at 12:00:00Z).
+ * The stored calendar day is authoritative; timezone conversion would shift it
+ * by a day for UTC+12…UTC+14 users.
+ */
+function renewalDayKey(iso: string): string | null {
+  if (!parseDate(iso)) return null;
+  const day = iso.slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) && parseDate(`${day}T12:00:00.000Z`) ? day : null;
+}
+
+/** Short table date for the stored calendar day; year included only when it differs from `now` in the user's timezone. */
 export function formatRenewalDate(iso: string, timeZone: string, now: Date = new Date()): string {
-  const date = parseDate(iso);
-  if (!date) return iso;
+  const day = renewalDayKey(iso);
+  if (!day) return iso;
   const tz = resolveTimeZone(timeZone);
-  const sameYear = dayKeyInTimeZone(date, tz).slice(0, 4) === dayKeyInTimeZone(now, tz).slice(0, 4);
+  const sameYear = day.slice(0, 4) === dayKeyInTimeZone(now, tz).slice(0, 4);
   return new Intl.DateTimeFormat('en-US', {
-    timeZone: tz,
+    timeZone: 'UTC',
     month: 'short',
     day: 'numeric',
     ...(sameYear ? {} : { year: 'numeric' }),
-  }).format(date);
+  }).format(new Date(`${day}T12:00:00.000Z`));
 }
 
-/** Relative renewal text ("today", "tomorrow", "in 12 days", "overdue by 3 days"). */
+/** Relative renewal text ("today", "tomorrow", "in 12 days", "overdue by 3 days") against the user's local today. */
 export function renewalRelative(iso: string, timeZone: string, now: Date = new Date()): string {
-  const date = parseDate(iso);
-  if (!date) return '';
+  const day = renewalDayKey(iso);
+  if (!day) return '';
   const tz = resolveTimeZone(timeZone);
-  const days = daysBetween(dayKeyInTimeZone(now, tz), dayKeyInTimeZone(date, tz));
+  const days = daysBetween(dayKeyInTimeZone(now, tz), day);
   if (days === 0) return 'today';
   if (days === 1) return 'tomorrow';
   if (days > 0) return `in ${days} days`;

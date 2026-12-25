@@ -56,7 +56,7 @@ describe('Overview', () => {
   const usageMock = {
     loadAggregates: vi.fn(),
   };
-  const rollupSignal = signal(ROLLUP);
+  const rollupSignal = signal<typeof ROLLUP | null>(ROLLUP);
   const subsMock = {
     rollup: rollupSignal.asReadonly(),
     load: vi.fn(async () => {}),
@@ -118,12 +118,47 @@ describe('Overview', () => {
     expect(el.textContent).not.toContain('Month vs budget');
   });
 
-  it('shows the empty state with a settings link when there is no usage', async () => {
+  it('shows the empty state with a settings link when there is no usage, and still renders the live subscriptions card', async () => {
     usageMock.loadAggregates = vi.fn(async () => ZERO);
     const { el } = await render();
 
     expect(el.textContent).toContain('No usage yet');
     expect(el.querySelector('a[href="/dashboard/settings"]')).not.toBeNull();
+    expect(el.textContent).toContain('$30.00');
+    expect(el.textContent).toContain('2 active');
+    expect(el.textContent).toContain('AI tool');
+    expect(el.querySelector('a[href="/dashboard/subscriptions"]')).not.toBeNull();
+    expect(el.textContent).not.toContain('Subscriptions arrive in Phase 3');
+  });
+
+  it('keeps usage cards when subscriptions load fails and retries only subscriptions', async () => {
+    usageMock.loadAggregates = vi.fn(async (query) =>
+      query.from === MONTH.range.from ? MONTH : THIRTY,
+    );
+    rollupSignal.set(null);
+    subsMock.load = vi.fn(async () => {
+      throw { error: { message: 'Subscriptions unavailable' }, status: 500 };
+    });
+    const { fixture, el } = await render();
+
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('Subscriptions unavailable');
+    expect(el.textContent).toContain('$13.75');
+    expect(el.textContent).toContain('No budget yet');
+    expect(el.textContent).not.toContain('No subscriptions yet.');
+
+    rollupSignal.set(ROLLUP);
+    subsMock.load = vi.fn(async () => {});
+    const retry = [...el.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Retry',
+    ) as HTMLButtonElement;
+    expect(retry).not.toBeNull();
+    retry.click();
+    await flush(fixture);
+
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+    expect(el.textContent).toContain('$30.00');
+    expect(el.textContent).toContain('2 active');
+    expect(usageMock.loadAggregates).toHaveBeenCalledTimes(2);
   });
 
   it('shows the subscriptions empty state with a link when no active subscriptions exist', async () => {

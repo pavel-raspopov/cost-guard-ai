@@ -1,4 +1,8 @@
-import { INestApplication, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  INestApplication,
+  NotFoundException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import type { Server } from 'node:http';
@@ -200,6 +204,32 @@ describe('SubscriptionsController (e2e, mocked service)', () => {
         .send({ ...base, category: 'nope' }),
     ).expect(400);
     expect(serviceMock.create).not.toHaveBeenCalled();
+  });
+
+  it('POST and PATCH map a duplicate-name ConflictException to 409 with the API message', async () => {
+    const message = 'A subscription with this name already exists';
+    serviceMock.create = vi.fn(async () => {
+      throw new ConflictException(message);
+    });
+    const postRes = await auth(
+      request(server).post('/subscriptions').send({
+        name: 'Cursor Pro',
+        category: 'ai_tool',
+        priceUsd: '20.00',
+        billingCycle: 'monthly',
+      }),
+    ).expect(409);
+    expect(postRes.body.message).toBe(message);
+
+    serviceMock.update = vi.fn(async () => {
+      throw new ConflictException(message);
+    });
+    const patchRes = await auth(
+      request(server)
+        .patch(`/subscriptions/${SUB_ID}`)
+        .send({ name: 'Annual SaaS' }),
+    ).expect(409);
+    expect(patchRes.body.message).toBe(message);
   });
 
   it('PATCH /subscriptions/:id forwards the partial body and returns the parsed contract', async () => {

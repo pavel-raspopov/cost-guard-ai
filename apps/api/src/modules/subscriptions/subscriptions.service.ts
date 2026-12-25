@@ -1,6 +1,12 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import {
+  buildSubscriptionRollup,
   toMonthlyMicroUsd,
   usdToMicroUsd,
   type BillingCycle,
@@ -10,13 +16,15 @@ import {
   type SubscriptionRollupResponse,
   type UpdateSubscriptionInput,
 } from '@costguard/shared';
+import { isUniqueViolation } from '../../common/utils/pg-errors.js';
 import type { Db } from '../../db/client.js';
 import { DB } from '../../db/db.module.js';
 import {
   subscriptions,
   type Subscription as SubscriptionRow,
 } from '../../db/schema.js';
-import { buildSubscriptionRollup } from './subscriptions-rollup.js';
+
+const DUPLICATE_NAME_MESSAGE = 'A subscription with this name already exists';
 
 function renewalToDate(
   value: string | null | undefined,
@@ -81,20 +89,28 @@ export class SubscriptionsService {
     userId: string,
     input: CreateSubscriptionInput,
   ): Promise<Subscription> {
-    const [created] = await this.db
-      .insert(subscriptions)
-      .values({
-        userId,
-        name: input.name,
-        vendor: normalizeVendor(input.vendor) ?? null,
-        category: input.category,
-        priceMicroUsd: usdToMicroUsd(input.priceUsd),
-        currency: input.currency,
-        billingCycle: input.billingCycle,
-        nextRenewalAt: renewalToDate(input.nextRenewalAt) ?? null,
-        isActive: input.isActive,
-      })
-      .returning();
+    let created: SubscriptionRow | undefined;
+    try {
+      [created] = await this.db
+        .insert(subscriptions)
+        .values({
+          userId,
+          name: input.name,
+          vendor: normalizeVendor(input.vendor) ?? null,
+          category: input.category,
+          priceMicroUsd: usdToMicroUsd(input.priceUsd),
+          currency: input.currency,
+          billingCycle: input.billingCycle,
+          nextRenewalAt: renewalToDate(input.nextRenewalAt) ?? null,
+          isActive: input.isActive,
+        })
+        .returning();
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        throw new ConflictException(DUPLICATE_NAME_MESSAGE);
+      }
+      throw err;
+    }
     if (!created) throw new Error('Failed to create subscription');
     return this.toSubscription(created);
   }
@@ -121,11 +137,19 @@ export class SubscriptionsService {
     }
     if (input.isActive !== undefined) patch.isActive = input.isActive;
 
-    const [updated] = await this.db
-      .update(subscriptions)
-      .set(patch)
-      .where(and(eq(subscriptions.id, id), eq(subscriptions.userId, userId)))
-      .returning();
+    let updated: SubscriptionRow | undefined;
+    try {
+      [updated] = await this.db
+        .update(subscriptions)
+        .set(patch)
+        .where(and(eq(subscriptions.id, id), eq(subscriptions.userId, userId)))
+        .returning();
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        throw new ConflictException(DUPLICATE_NAME_MESSAGE);
+      }
+      throw err;
+    }
     if (!updated) throw new NotFoundException('Subscription not found');
     return this.toSubscription(updated);
   }

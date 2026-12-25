@@ -76,14 +76,16 @@ describe('SubscriptionFormDialog', () => {
     fixture.detectChanges();
   };
 
-  it('shows create defaults and rejects an empty name with a client-side alert (no emit)', async () => {
+  it('shows create defaults and rejects an empty name with a human-readable alert (no emit)', async () => {
     const { fixture, el } = await render();
     const submit = el.querySelector('button[type="submit"]') as HTMLButtonElement;
     expect(submit.textContent).toContain('Create subscription');
     submit.click();
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(el.querySelector('[role="alert"]')?.textContent).toBeTruthy();
+    const alert = el.querySelector('[role="alert"]')?.textContent ?? '';
+    expect(alert).toContain('Enter a name');
+    expect(alert).not.toContain('Too small');
     expect(fixture.componentInstance.submitted).toEqual([]);
   });
 
@@ -112,7 +114,7 @@ describe('SubscriptionFormDialog', () => {
     ]);
   });
 
-  it('prefills from an existing subscription in edit mode and emits an update with null clears', async () => {
+  it('prefills from an existing subscription in edit mode and emits only changed fields with null clears', async () => {
     const { fixture, el } = await render();
     fixture.componentInstance.subscription.set(SUB);
     fixture.detectChanges();
@@ -134,16 +136,29 @@ describe('SubscriptionFormDialog', () => {
     await fixture.whenStable();
     expect(fixture.componentInstance.submitted).toEqual([
       {
-        name: 'Cursor Pro',
         vendor: null,
-        category: 'ai_tool',
         priceUsd: '25.00',
-        currency: 'usd',
-        billingCycle: 'monthly',
         nextRenewalAt: null,
-        isActive: true,
       },
     ]);
+  });
+
+  it('sends only the changed field in edit mode and closes without emitting when nothing changed', async () => {
+    const { fixture, el } = await render();
+    fixture.componentInstance.subscription.set(SUB);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const submit = el.querySelector('button[type="submit"]') as HTMLButtonElement;
+
+    submit.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.submitted).toEqual([]);
+    expect(fixture.componentInstance.cancelledCount).toBe(1);
+
+    setInput(fixture, el, 'input[name="priceUsd"]', '25.00');
+    submit.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.submitted).toEqual([{ priceUsd: '25.00' }]);
   });
 
   it('surfaces the parent API error input and disables the submit while saving', async () => {
@@ -170,14 +185,15 @@ describe('SubscriptionFormDialog', () => {
     expect(fixture.componentInstance.cancelledCount).toBe(2);
   });
 
-  it('rejects a zero price with a client-side alert and no emit', async () => {
+  it('rejects a zero price with a friendly client-side alert and no emit', async () => {
     const { fixture, el } = await render();
     setInput(fixture, el, 'input[name="name"]', 'Zero Price');
     setInput(fixture, el, 'input[name="priceUsd"]', '0');
     (el.querySelector('button[type="submit"]') as HTMLButtonElement).click();
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(el.querySelector('[role="alert"]')?.textContent).toBeTruthy();
+    const alert = el.querySelector('[role="alert"]')?.textContent ?? '';
+    expect(alert).toContain('Enter a price greater than 0');
     expect(fixture.componentInstance.submitted).toEqual([]);
   });
 });

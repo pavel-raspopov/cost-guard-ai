@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import {
   createSubscriptionSchema,
   subscriptionListResponseSchema,
@@ -80,6 +80,8 @@ interface HarnessOptions {
   updated?: SubscriptionRow | null;
   deleted?: { id: string } | null;
   rollupRows?: Partial<SubscriptionRow>[];
+  insertError?: unknown;
+  updateError?: unknown;
 }
 
 function makeHarness(opts: HarnessOptions = {}) {
@@ -112,6 +114,7 @@ function makeHarness(opts: HarnessOptions = {}) {
       inserted.push({ table, values });
       return {
         returning: vi.fn(async () => {
+          if (opts.insertError) throw opts.insertError;
           if (opts.created === null) return [];
           if (opts.created) return [opts.created];
           return [makeRow(values as Partial<SubscriptionRow>)];
@@ -128,6 +131,7 @@ function makeHarness(opts: HarnessOptions = {}) {
           updateWhere.push(where);
           return {
             returning: vi.fn(async () => {
+              if (opts.updateError) throw opts.updateError;
               if (opts.updated === null) return [];
               if (opts.updated) return [opts.updated];
               return [makeRow(patch as Partial<SubscriptionRow>)];
@@ -342,6 +346,30 @@ describe('SubscriptionsService.create', () => {
       'Failed to create subscription',
     );
   });
+
+  it('maps direct or Drizzle-wrapped 23505 to ConflictException 409 and rethrows others', async () => {
+    const wrapped = Object.assign(new Error('Failed query'), {
+      cause: Object.assign(new Error('duplicate key'), { code: '23505' }),
+    });
+    for (const insertError of [
+      Object.assign(new Error('duplicate key'), { code: '23505' }),
+      wrapped,
+    ]) {
+      const duplicate = makeHarness({ insertError });
+      await expect(
+        duplicate.service.create(USER_ID, makeCreateInput()),
+      ).rejects.toThrow(
+        new ConflictException('A subscription with this name already exists'),
+      );
+    }
+
+    const other = makeHarness({
+      insertError: Object.assign(new Error('disk full'), { code: '53100' }),
+    });
+    await expect(
+      other.service.create(USER_ID, makeCreateInput()),
+    ).rejects.toThrow('disk full');
+  });
 });
 
 describe('SubscriptionsService.update', () => {
@@ -428,6 +456,20 @@ describe('SubscriptionsService.update', () => {
       service.update(USER_ID, SUB_ID, { isActive: false }),
     ).rejects.toThrow(new NotFoundException('Subscription not found'));
     expect(toSql(updateWhere[0]).params).toEqual([SUB_ID, USER_ID]);
+  });
+
+  it('maps a unique-name violation (23505) on update to ConflictException 409', async () => {
+    const { service } = makeHarness({
+      updateError: Object.assign(new Error('Failed query'), {
+        cause: Object.assign(new Error('duplicate key'), { code: '23505' }),
+      }),
+    });
+
+    await expect(
+      service.update(USER_ID, SUB_ID, { name: 'Annual SaaS' }),
+    ).rejects.toThrow(
+      new ConflictException('A subscription with this name already exists'),
+    );
   });
 });
 

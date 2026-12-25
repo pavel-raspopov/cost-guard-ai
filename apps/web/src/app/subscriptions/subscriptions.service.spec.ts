@@ -205,6 +205,77 @@ describe('SubscriptionsService', () => {
     expect(service.rollup()?.monthlyTotalMicroUsd).toBe(10_000_000);
   });
 
+  it('create() resolves with a locally derived rollup when the rollup refresh fails', async () => {
+    const service = TestBed.inject(SubscriptionsService);
+    const promise = service.create({
+      name: 'Cursor Pro',
+      vendor: 'Anysphere',
+      category: 'ai_tool',
+      priceUsd: '20.00',
+      currency: 'usd',
+      billingCycle: 'monthly',
+      isActive: true,
+    });
+    http.expectOne(`${baseUrl}/subscriptions`).flush({ subscription: BASE_SUB });
+    await settle();
+    http
+      .expectOne(`${baseUrl}/subscriptions/rollup`)
+      .flush({ error: { message: 'boom' } }, { status: 500, statusText: 'Server Error' });
+    expect(await promise).toEqual(BASE_SUB);
+    expect(service.subscriptions()).toEqual([BASE_SUB]);
+    expect(service.rollup()).toEqual({
+      monthlyTotalMicroUsd: 20_000_000,
+      activeCount: 1,
+      byCategory: [{ category: 'ai_tool', count: 1, monthlyMicroUsd: 20_000_000 }],
+    });
+  });
+
+  it('remove() resolves with a locally derived rollup when the rollup refresh fails', async () => {
+    const service = TestBed.inject(SubscriptionsService);
+    const loadPromise = service.load();
+    http.expectOne(`${baseUrl}/subscriptions`).flush({ subscriptions: [BASE_SUB, SECOND] });
+    http.expectOne(`${baseUrl}/subscriptions/rollup`).flush(ROLLUP);
+    await loadPromise;
+
+    const promise = service.remove(BASE_SUB.id);
+    const req = http.expectOne(`${baseUrl}/subscriptions/${BASE_SUB.id}`);
+    req.flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+    http
+      .expectOne(`${baseUrl}/subscriptions/rollup`)
+      .flush({ error: { message: 'boom' } }, { status: 500, statusText: 'Server Error' });
+    await expect(promise).resolves.toBeUndefined();
+    expect(service.subscriptions()).toEqual([SECOND]);
+    expect(service.rollup()).toEqual({
+      monthlyTotalMicroUsd: 10_000_000,
+      activeCount: 1,
+      byCategory: [{ category: 'saas', count: 1, monthlyMicroUsd: 10_000_000 }],
+    });
+  });
+
+  it('update() resolves with a locally derived rollup when the rollup refresh fails', async () => {
+    const service = TestBed.inject(SubscriptionsService);
+    const loadPromise = service.load();
+    http.expectOne(`${baseUrl}/subscriptions`).flush({ subscriptions: [BASE_SUB, SECOND] });
+    http.expectOne(`${baseUrl}/subscriptions/rollup`).flush(ROLLUP);
+    await loadPromise;
+
+    const updated = { ...BASE_SUB, isActive: false };
+    const promise = service.update(BASE_SUB.id, { isActive: false });
+    const req = http.expectOne(`${baseUrl}/subscriptions/${BASE_SUB.id}`);
+    req.flush({ subscription: updated });
+    await settle();
+    http
+      .expectOne(`${baseUrl}/subscriptions/rollup`)
+      .flush({ error: { message: 'boom' } }, { status: 500, statusText: 'Server Error' });
+    expect(await promise).toEqual(updated);
+    expect(service.rollup()).toEqual({
+      monthlyTotalMicroUsd: 10_000_000,
+      activeCount: 1,
+      byCategory: [{ category: 'saas', count: 1, monthlyMicroUsd: 10_000_000 }],
+    });
+  });
+
   it('create() rejects an invalid patch/input before any HTTP call', async () => {
     const service = TestBed.inject(SubscriptionsService);
     await expect(

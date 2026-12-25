@@ -1,10 +1,6 @@
-import {
-  sumMicroUsd,
-  toMonthlyMicroUsd,
-  type BillingCycle,
-  type SubscriptionCategory,
-  type SubscriptionRollupResponse,
-} from '@costguard/shared';
+import type { BillingCycle, SubscriptionCategory } from './enums.js';
+import type { SubscriptionRollupResponse } from './dto.js';
+import { sumMicroUsd, toMonthlyMicroUsd } from './money.js';
 
 export interface RollupRow {
   category: SubscriptionCategory;
@@ -13,18 +9,17 @@ export interface RollupRow {
   isActive: boolean;
 }
 
-export function buildSubscriptionRollup(
-  rows: readonly RollupRow[],
-): SubscriptionRollupResponse {
+/**
+ * Active-only monthly µUSD rollup shared by the API (server source of truth)
+ * and the web store (local fallback when a post-mutation refresh fails).
+ */
+export function buildSubscriptionRollup(rows: readonly RollupRow[]): SubscriptionRollupResponse {
   const active = rows.filter((row) => row.isActive);
   const monthly = active.map((row) => ({
     category: row.category,
     monthlyMicroUsd: toMonthlyMicroUsd(row.priceMicroUsd, row.billingCycle),
   }));
-  const buckets = new Map<
-    SubscriptionCategory,
-    { count: number; values: number[] }
-  >();
+  const buckets = new Map<SubscriptionCategory, { count: number; values: number[] }>();
   for (const item of monthly) {
     const bucket = buckets.get(item.category) ?? { count: 0, values: [] };
     bucket.count += 1;
@@ -41,9 +36,7 @@ export function buildSubscriptionRollup(
         monthlyMicroUsd: sumMicroUsd(bucket.values),
       }))
       .sort(
-        (a, b) =>
-          b.monthlyMicroUsd - a.monthlyMicroUsd ||
-          a.category.localeCompare(b.category),
+        (a, b) => b.monthlyMicroUsd - a.monthlyMicroUsd || a.category.localeCompare(b.category),
       ),
   };
 }

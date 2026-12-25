@@ -43,11 +43,26 @@ describe('subscription-format', () => {
     expect(daysBetween('2026-12-25', '2026-12-22')).toBe(-3);
   });
 
-  it('formats renewal dates short in the user timezone (year only when different)', () => {
+  it('formats the stored renewal calendar day in any timezone (year only when different)', () => {
     const now = new Date('2026-12-25T12:00:00.000Z');
     expect(formatRenewalDate('2027-01-06T12:00:00.000Z', 'UTC', now)).toBe('Jan 6, 2027');
     expect(formatRenewalDate('2026-12-28T12:00:00.000Z', 'UTC', now)).toBe('Dec 28');
+    // UTC+13 at noon UTC is already the next day; the renewal day must not shift.
+    expect(formatRenewalDate('2027-01-06T12:00:00.000Z', 'Pacific/Auckland', now)).toBe(
+      'Jan 6, 2027',
+    );
+    expect(formatRenewalDate('2026-12-28T12:00:00.000Z', 'Pacific/Auckland', now)).toBe('Dec 28');
+    expect(formatRenewalDate('2026-12-28T12:00:00.000Z', 'Pacific/Honolulu', now)).toBe('Dec 28');
     expect(formatRenewalDate('not-a-date', 'UTC', now)).toBe('not-a-date');
+  });
+
+  it('computes relative renewal days from the user-local today against the stored day', () => {
+    const now = new Date('2026-12-25T12:00:00.000Z'); // Dec 26 01:00 in Auckland
+    expect(renewalRelative('2026-12-25T12:00:00.000Z', 'UTC', now)).toBe('today');
+    expect(renewalRelative('2026-12-25T12:00:00.000Z', 'Pacific/Auckland', now)).toBe(
+      'overdue by 1 day',
+    );
+    expect(renewalRelative('2027-01-06T12:00:00.000Z', 'Pacific/Auckland', now)).toBe('in 11 days');
   });
 
   it('formats relative renewal text (today/tomorrow/in N days/overdue)', () => {

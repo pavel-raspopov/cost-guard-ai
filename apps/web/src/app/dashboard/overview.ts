@@ -41,22 +41,7 @@ import {
         <p role="status" class="text-sm text-ink-2">Loading usage…</p>
       } @else if (month(); as m) {
         @if (thirty(); as t) {
-          @if (isEmpty()) {
-            <cg-card>
-              <cg-empty-state
-                icon="📊"
-                title="No usage yet"
-                message="Connect an OpenRouter key in Settings — the first sync starts your ledger."
-              >
-                <a
-                  routerLink="/dashboard/settings"
-                  class="text-sm text-accent transition-colors hover:text-accent-strong"
-                >
-                  Add a provider key
-                </a>
-              </cg-empty-state>
-            </cg-card>
-          } @else {
+          @if (!isEmpty()) {
             <cg-card>
               <div class="flex flex-wrap items-end justify-between gap-4">
                 <div>
@@ -90,8 +75,25 @@ import {
                 <p class="mt-4 text-sm text-ink-2">No spend in the last 30 days.</p>
               }
             </cg-card>
+          }
 
-            <div class="grid gap-5 lg:grid-cols-5">
+          <div class="grid gap-5 lg:grid-cols-5">
+            @if (isEmpty()) {
+              <cg-card class="lg:col-span-3">
+                <cg-empty-state
+                  icon="📊"
+                  title="No usage yet"
+                  message="Connect an OpenRouter key in Settings — the first sync starts your ledger."
+                >
+                  <a
+                    routerLink="/dashboard/settings"
+                    class="text-sm text-accent transition-colors hover:text-accent-strong"
+                  >
+                    Add a provider key
+                  </a>
+                </cg-empty-state>
+              </cg-card>
+            } @else {
               <cg-card class="min-w-0 lg:col-span-3">
                 <h2 class="text-sm font-semibold text-ink">Top models this month</h2>
                 @if (topModels().length > 0) {
@@ -121,58 +123,68 @@ import {
                   <p class="mt-4 text-sm text-ink-2">No model spend this month.</p>
                 }
               </cg-card>
+            }
 
-              <cg-card class="lg:col-span-2">
-                <div class="flex items-center justify-between gap-2">
-                  <h2 class="text-sm font-semibold text-ink">Subscriptions</h2>
-                  <a
-                    routerLink="/dashboard/subscriptions"
-                    class="text-xs text-accent transition-colors hover:text-accent-strong"
-                  >
-                    Manage
-                  </a>
+            <cg-card class="min-w-0 lg:col-span-2">
+              <div class="flex items-center justify-between gap-2">
+                <h2 class="text-sm font-semibold text-ink">Subscriptions</h2>
+                <a
+                  routerLink="/dashboard/subscriptions"
+                  class="text-xs text-accent transition-colors hover:text-accent-strong"
+                >
+                  Manage
+                </a>
+              </div>
+              @if (subsError(); as subErr) {
+                <div
+                  role="alert"
+                  class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface-2 px-3 py-2 text-xs text-danger"
+                >
+                  <span>{{ subErr }}</span>
+                  <button cg-button variant="secondary" type="button" (click)="loadSubscriptions()">
+                    Retry
+                  </button>
                 </div>
-                @if (subsRollup(); as rollup) {
-                  @if (rollup.activeCount === 0) {
-                    <cg-empty-state
-                      icon="⧉"
-                      title="No active subscriptions"
-                      message="Add recurring tools to track their monthly cost."
+              } @else if (subsRollup(); as rollup) {
+                @if (rollup.activeCount === 0) {
+                  <cg-empty-state
+                    icon="⧉"
+                    title="No active subscriptions"
+                    message="Add recurring tools to track their monthly cost."
+                  >
+                    <a
+                      routerLink="/dashboard/subscriptions"
+                      class="text-sm text-accent transition-colors hover:text-accent-strong"
                     >
-                      <a
-                        routerLink="/dashboard/subscriptions"
-                        class="text-sm text-accent transition-colors hover:text-accent-strong"
-                      >
-                        Add your first subscription
-                      </a>
-                    </cg-empty-state>
-                  } @else {
-                    <p class="mt-3 flex items-baseline gap-1">
-                      <cg-money
-                        class="text-2xl font-semibold"
-                        [value]="rollup.monthlyTotalMicroUsd"
-                      />
-                      <span class="text-sm text-ink-3">/mo</span>
-                    </p>
-                    <p class="num mt-1 text-xs text-ink-3">{{ rollup.activeCount }} active</p>
-                    <ul class="mt-3 divide-y divide-border border-t border-border">
-                      @for (cat of rollup.byCategory; track cat.category) {
-                        <li class="flex items-center justify-between gap-3 py-2 text-sm">
-                          <span class="text-ink">
-                            {{ categoryLabel(cat.category) }}
-                            <span class="num text-xs text-ink-3">{{ cat.count }}×</span>
-                          </span>
-                          <cg-money class="text-ink-2" [value]="cat.monthlyMicroUsd" />
-                        </li>
-                      }
-                    </ul>
-                  }
+                      Add your first subscription
+                    </a>
+                  </cg-empty-state>
                 } @else {
-                  <p class="mt-3 text-sm text-ink-2">No subscriptions yet.</p>
+                  <p class="mt-3 flex items-baseline gap-1">
+                    <cg-money
+                      class="text-2xl font-semibold"
+                      [value]="rollup.monthlyTotalMicroUsd"
+                    />
+                    <span class="text-sm text-ink-3">/mo</span>
+                  </p>
+                  <p class="num mt-1 text-xs text-ink-3">{{ rollup.activeCount }} active</p>
+                  <ul class="mt-3 divide-y divide-border border-t border-border">
+                    @for (cat of rollup.byCategory; track cat.category) {
+                      <li class="flex items-center justify-between gap-3 py-2 text-sm">
+                        <span class="text-ink">
+                          {{ categoryLabel(cat.category) }}
+                          <span class="num text-xs text-ink-3">{{ cat.count }}×</span>
+                        </span>
+                        <cg-money class="text-ink-2" [value]="cat.monthlyMicroUsd" />
+                      </li>
+                    }
+                  </ul>
                 }
-              </cg-card>
-            </div>
-          }
+              } @else {
+                <p class="mt-3 text-sm text-ink-2">No subscriptions yet.</p>
+              }
+            </cg-card>
+          </div>
         }
       }
     </div>
@@ -185,6 +197,7 @@ export class Overview implements OnInit {
 
   protected readonly month = signal<UsageAggregatesResponse | null>(null);
   protected readonly subsRollup = computed(() => this.subscriptions.rollup());
+  protected readonly subsError = signal<string | null>(null);
   protected readonly thirty = signal<UsageAggregatesResponse | null>(null);
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -212,13 +225,16 @@ export class Overview implements OnInit {
 
   async load(): Promise<void> {
     this.error.set(null);
+    this.subsError.set(null);
     this.loading.set(true);
     const tz = resolveTimeZone(this.auth.user()?.timezone);
+    // Subscriptions load alongside usage but settle independently, so a rollup
+    // failure cannot blank the usage cards (or vice versa).
+    const subscriptionsLoad = this.loadSubscriptions();
     try {
       const [month, thirty] = await Promise.all([
         this.usage.loadAggregates(currentMonthRange(tz)),
         this.usage.loadAggregates(rangeEndingToday(30, tz)),
-        this.subscriptions.load(),
       ]);
       this.month.set(month);
       this.thirty.set(thirty);
@@ -226,6 +242,16 @@ export class Overview implements OnInit {
       this.error.set(this.message(err, 'Could not load usage. Try again.'));
     } finally {
       this.loading.set(false);
+    }
+    await subscriptionsLoad;
+  }
+
+  protected async loadSubscriptions(): Promise<void> {
+    this.subsError.set(null);
+    try {
+      await this.subscriptions.load();
+    } catch (err) {
+      this.subsError.set(this.message(err, 'Could not load subscriptions. Try again.'));
     }
   }
 

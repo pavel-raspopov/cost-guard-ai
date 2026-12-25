@@ -64,11 +64,11 @@ Mirrors `context/project-brief.md`. Update `progress-tracker.md` after each item
 
 ### 08 Subscriptions API — done 2026-12-25
 
-**Logic:** CRUD + monthly rollup (µUSD/mo normalization, active only). Shipped as `GET/POST /subscriptions`, `GET/PATCH/DELETE /subscriptions/:id`, `GET /subscriptions/rollup` (active-only `{ monthlyTotalMicroUsd, activeCount, byCategory }`), shared zod contracts incl. computed `monthlyMicroUsd`, `PATCH` partial with `nextRenewalAt: null` clear, hard-delete 204, user-scoped 404 ownership + `phase3-subscriptions` QA suite; no migration, no new deps.
+**Logic:** CRUD + monthly rollup (µUSD/mo normalization, active only). Shipped as `GET/POST /subscriptions`, `GET/PATCH/DELETE /subscriptions/:id`, `GET /subscriptions/rollup` (active-only `{ monthlyTotalMicroUsd, activeCount, byCategory }`), shared zod contracts incl. computed `monthlyMicroUsd`, `PATCH` partial with `nextRenewalAt: null` clear, hard-delete 204, user-scoped 404 ownership, per-user case-insensitive unique name (`subscriptions_user_id_name_lower_idx`, migration `0002`; duplicate create/rename → 409 Conflict via `isUniqueViolation` cause-chain check) + `phase3-subscriptions` QA suite; no new deps.
 
 ### 09 Subscriptions UI — done 2026-12-25
 
-**UI:** ledger table, add/edit dialog, rollup card (mock first → live). Shipped `/dashboard/subscriptions` (`SubscriptionsPage` + `SubscriptionsService` + `SubscriptionFormDialog`, `cg-dialog` shared primitive): add/edit modal validated by shared schemas, hard-delete confirm, deactivate/activate via PATCH, active-only monthly rollup cards (total, active count, by-category), empty/loading/error states, horizontally scrollable ledger at 375px; Overview subscriptions card now live rollup (placeholder removed); QA `phase3-subscriptions-ui` suite.
+**UI:** ledger table, add/edit dialog, rollup card (mock first → live). Shipped `/dashboard/subscriptions` (`SubscriptionsPage` + `SubscriptionsService` + `SubscriptionFormDialog`, `cg-dialog` shared primitive): add/edit modal validated by shared schemas with friendly copy and changed-fields-only PATCH (no-op closes), hard-delete confirm, deactivate/activate via PATCH, active-only monthly rollup cards (total, active count, by-category) with local shared-rollup fallback when a post-mutation refresh fails, failed initial load without fake zero data, renewal dates shown as the stored calendar day in any timezone, empty/loading/error states, horizontally scrollable ledger at 375px, centered native dialog (`m-auto`); Overview subscriptions card is independent of usage state/failures (live rollup, placeholder removed); QA `phase3-subscriptions-ui` suite (incl. Escape/backdrop, duplicate 409, forced 500 rollup/load failures, UTC+13 renewal display).
 
 ---
 

@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
@@ -122,7 +123,13 @@ export const subscriptions = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (t) => [index('subscriptions_user_id_idx').on(t.userId)],
+  (t) => [
+    index('subscriptions_user_id_idx').on(t.userId),
+    uniqueIndex('subscriptions_user_id_name_lower_idx').on(
+      t.userId,
+      sql`lower(${t.name})`,
+    ),
+  ],
 );
 export const budgets = pgTable(
   'budgets',

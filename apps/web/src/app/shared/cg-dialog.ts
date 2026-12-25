@@ -20,7 +20,7 @@ import {
   template: `
     <dialog
       #dlg
-      class="w-[min(32rem,calc(100vw-2rem))] rounded-lg border border-border bg-surface p-0 text-ink shadow-card backdrop:bg-bg/70"
+      class="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-lg border border-border bg-surface p-0 text-ink shadow-card backdrop:bg-bg/70"
       [attr.aria-label]="title()"
       (cancel)="onCancel($event)"
       (click)="onBackdrop($event)"

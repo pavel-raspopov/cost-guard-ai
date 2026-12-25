@@ -10,6 +10,7 @@ import {
 import {
   createSubscriptionSchema,
   updateSubscriptionSchema,
+  usdToMicroUsd,
   type BillingCycle,
   type CreateSubscriptionInput,
   type Subscription,
@@ -26,6 +27,52 @@ import {
 
 const INPUT_CLASS =
   'mt-1 w-full rounded-md border border-border bg-surface-2 px-3 py-3 text-sm text-ink placeholder:text-ink-3 focus:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+
+const FIELD_ERROR_MESSAGES: Record<string, string> = {
+  name: 'Enter a name (1–80 characters).',
+  vendor: 'Vendor must be 80 characters or fewer.',
+  category: 'Choose a category.',
+  priceUsd: 'Enter a price greater than 0 with at most 6 decimals.',
+  currency: 'Currency must be USD.',
+  billingCycle: 'Choose a billing cycle.',
+  nextRenewalAt: 'Enter a valid renewal date.',
+  isActive: 'Choose the active state.',
+};
+
+function validationMessage(issues: readonly { path: readonly PropertyKey[] }[]): string {
+  const field = String(issues[0]?.path?.[0] ?? '');
+  return FIELD_ERROR_MESSAGES[field] ?? 'Check the form fields.';
+}
+
+/** PATCH only what the user actually changed so stale dialog snapshots cannot overwrite newer edits. */
+function changedFields(
+  original: Subscription,
+  next: UpdateSubscriptionInput,
+): UpdateSubscriptionInput {
+  const patch: UpdateSubscriptionInput = {};
+  if (next.name !== undefined && next.name !== original.name) patch.name = next.name;
+  if (next.vendor !== undefined && next.vendor !== original.vendor) patch.vendor = next.vendor;
+  if (next.category !== undefined && next.category !== original.category) {
+    patch.category = next.category;
+  }
+  if (next.priceUsd !== undefined && usdToMicroUsd(next.priceUsd) !== original.priceMicroUsd) {
+    patch.priceUsd = next.priceUsd;
+  }
+  if (next.currency !== undefined && next.currency !== original.currency) {
+    patch.currency = next.currency;
+  }
+  if (next.billingCycle !== undefined && next.billingCycle !== original.billingCycle) {
+    patch.billingCycle = next.billingCycle;
+  }
+  if (next.nextRenewalAt !== undefined) {
+    const originalDay = original.nextRenewalAt ? original.nextRenewalAt.slice(0, 10) : null;
+    if (next.nextRenewalAt !== originalDay) patch.nextRenewalAt = next.nextRenewalAt;
+  }
+  if (next.isActive !== undefined && next.isActive !== original.isActive) {
+    patch.isActive = next.isActive;
+  }
+  return patch;
+}
 
 /** Add/edit dialog for a subscription; validates with the shared schemas and emits the parsed payload. */
 @Component({
@@ -207,11 +254,25 @@ export class SubscriptionFormDialog {
       nextRenewalAt: this.nextRenewalAt().trim().length > 0 ? this.nextRenewalAt().trim() : null,
       isActive: this.isActive(),
     };
-    const parsed = this.editing()
-      ? updateSubscriptionSchema.safeParse(payload)
-      : createSubscriptionSchema.safeParse(payload);
+    const original = this.subscription();
+    if (original) {
+      const parsed = updateSubscriptionSchema.safeParse(payload);
+      if (!parsed.success) {
+        this.localError.set(validationMessage(parsed.error.issues));
+        return;
+      }
+      const patch = changedFields(original, parsed.data);
+      if (Object.keys(patch).length === 0) {
+        // Nothing changed — close the dialog without an empty PATCH.
+        this.cancelled.emit();
+        return;
+      }
+      this.submitted.emit(patch);
+      return;
+    }
+    const parsed = createSubscriptionSchema.safeParse(payload);
     if (!parsed.success) {
-      this.localError.set(parsed.error.issues[0]?.message ?? 'Check the form fields.');
+      this.localError.set(validationMessage(parsed.error.issues));
       return;
     }
     this.submitted.emit(parsed.data);

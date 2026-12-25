@@ -63,7 +63,7 @@ import { resolveTimeZone } from '../usage/usage-dates';
 
       @if (subs.loading() && subs.rollup() === null) {
         <p role="status" class="text-sm text-ink-2">Loading subscriptions…</p>
-      } @else {
+      } @else if (subs.rollup() !== null || !error()) {
         <div class="grid gap-5 lg:grid-cols-5">
           <cg-card class="lg:col-span-2">
             <p class="text-xs font-medium uppercase tracking-widest text-ink-3">Monthly total</p>

@@ -230,6 +230,23 @@ export async function run({ root, apiUrl, webUrl }) {
     });
     console.log('  ✓ GET /subscriptions/rollup = 82_000_000 µUSD/mo across 3 active rows');
 
+    // 5b. Unique name per user (case-insensitive): duplicate creates -> 409, nothing inserted.
+    for (const name of ['Cursor Pro', '  cursor pro  ', 'ANNUAL SAAS']) {
+      const res = await postSub({
+        name,
+        category: 'ai_tool',
+        priceUsd: '1.00',
+        billingCycle: 'monthly',
+      });
+      const body = await res.json();
+      assert.equal(res.status, 409, `duplicate create "${name}" returns 409`);
+      assert.equal(body.message, 'A subscription with this name already exists');
+    }
+    assert.equal(countUserRows(), 4, 'duplicate creates insert no rows');
+    console.log(
+      '  ✓ duplicate names (case-insensitive, trimmed) return 409 with message, no rows inserted',
+    );
+
     // 6. GET :id, unknown UUID -> 404, malformed id -> 400.
     const getOneRes = await getSub(`/subscriptions/${cursor.id}`);
     assert.equal(getOneRes.status, 200);
@@ -332,8 +349,21 @@ export async function run({ root, apiUrl, webUrl }) {
     const unknownPatchRes = await patchSub(UNKNOWN_UUID, { name: 'Nope' });
     await unknownPatchRes.text();
     assert.equal(unknownPatchRes.status, 404, 'PATCH unknown UUID returns 404');
+
+    const renameConflictRes = await patchSub(weekly.id, { name: '  annual saas  ' });
+    const renameConflictBody = await renameConflictRes.json();
+    assert.equal(renameConflictRes.status, 409, 'PATCH rename to an existing name returns 409');
+    assert.equal(renameConflictBody.message, 'A subscription with this name already exists');
+    assert.equal(
+      query(`select name from subscriptions where id = '${weekly.id}'`)[0],
+      'Weekly Host',
+      'conflicting rename left the row unchanged',
+    );
+    const sameNamePatchRes = await patchSub(weekly.id, { name: 'Weekly Host' });
+    assert.equal(sameNamePatchRes.status, 200, 'PATCH keeping the same name is not a conflict');
+    await sameNamePatchRes.json();
     console.log(
-      '  ✓ PATCH partial rename/price/renewal + deactivate; rollup 87M -> 35M; invalid patches 400; unknown 404',
+      '  ✓ PATCH partial rename/price/renewal + deactivate; rollup 87M -> 35M; invalid patches 400; unknown 404; rename conflict 409',
     );
 
     // 8. Ownership: second user cannot read/update/delete first user's rows.
@@ -373,8 +403,25 @@ export async function run({ root, apiUrl, webUrl }) {
     assert.equal(ownerCheckRes.status, 200);
     const ownerCheck = shared.subscriptionResponseSchema.parse(await ownerCheckRes.json());
     assert.equal(ownerCheck.subscription.name, 'Renamed Cursor');
+
+    // Another user may use the same subscription name — uniqueness is per user.
+    const secondCreateRes = await fetch(`${apiUrl}/subscriptions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', Origin: webUrl, Cookie: secondCookie },
+      body: JSON.stringify({
+        name: 'Cursor Pro',
+        category: 'ai_tool',
+        priceUsd: '20.00',
+        billingCycle: 'monthly',
+      }),
+    });
+    assert.equal(secondCreateRes.status, 201, 'same name for another user is allowed');
+    const secondCreated = shared.subscriptionResponseSchema.parse(
+      await secondCreateRes.json(),
+    ).subscription;
+    assert.equal(secondCreated.name, 'Cursor Pro');
     console.log(
-      '  ✓ ownership: second user gets 404 on foreign GET/PATCH/DELETE, empty list + zero rollup',
+      '  ✓ ownership: second user gets 404 on foreign GET/PATCH/DELETE, empty list + zero rollup; same name allowed per user',
     );
 
     // 9. DELETE: 204 empty body, row gone, repeat/GET 404, list + rollup updated.
