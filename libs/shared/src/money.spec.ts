@@ -6,6 +6,7 @@ import {
   pctOf,
   sumMicroUsd,
   toMonthlyMicroUsd,
+  toPeriodMicroUsd,
   usdToMicroUsd,
 } from './money.js';
 
@@ -31,9 +32,7 @@ describe('usdToMicroUsd', () => {
   });
 
   it('rejects values beyond the safe micro-dollar range', () => {
-    expect(() => usdToMicroUsd('999999999999999999999')).toThrow(
-      /safe micro-dollar range/,
-    );
+    expect(() => usdToMicroUsd('999999999999999999999')).toThrow(/safe micro-dollar range/);
   });
 });
 
@@ -91,5 +90,29 @@ describe('toMonthlyMicroUsd', () => {
     expect(toMonthlyMicroUsd(120_000_000, 'yearly')).toBe(10_000_000);
     const weekly = toMonthlyMicroUsd(100_000, 'weekly');
     expect(weekly).toBe(Math.round((100_000 * 52) / 12));
+  });
+});
+
+describe('toPeriodMicroUsd', () => {
+  it('uses monthly normalization for a monthly period', () => {
+    for (const cycle of ['monthly', 'yearly', 'weekly', 'usage'] as const) {
+      const price = 12_000_000;
+      expect(toPeriodMicroUsd(price, cycle, 'monthly')).toBe(toMonthlyMicroUsd(price, cycle));
+    }
+  });
+
+  it('normalizes monthly $20 and yearly $120 to a weekly period', () => {
+    expect(toPeriodMicroUsd(20_000_000, 'monthly', 'weekly')).toBe(
+      Math.round((20_000_000 * 12) / 52),
+    );
+    expect(toPeriodMicroUsd(120_000_000, 'yearly', 'weekly')).toBe(
+      Math.round((10_000_000 * 12) / 52),
+    );
+  });
+
+  it('rounds per row (monthly first, then weekly)', () => {
+    const price = 10_000_001;
+    const monthly = Math.round(price / 12);
+    expect(toPeriodMicroUsd(price, 'yearly', 'weekly')).toBe(Math.round((monthly * 12) / 52));
   });
 });

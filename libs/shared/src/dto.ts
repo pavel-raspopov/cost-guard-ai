@@ -7,6 +7,7 @@ import {
   PROVIDERS,
   SUBSCRIPTION_CATEGORIES,
   USAGE_SOURCES,
+  type BudgetScope,
 } from './enums.js';
 import { usdToMicroUsd } from './money.js';
 
@@ -295,16 +296,113 @@ export const subscriptionRollupResponseSchema = z.object({
 export type SubscriptionRollupResponse = z.infer<typeof subscriptionRollupResponseSchema>;
 
 // ---- budgets ----
-export const createBudgetSchema = z.object({
-  name: z.string().min(1).max(80),
+const budgetLimit = usdString.refine((v) => {
+  try {
+    return usdToMicroUsd(v) > 0;
+  } catch {
+    return false;
+  }
+}, 'Amount must be > 0');
+const budgetName = z.string().trim().min(1).max(80);
+const budgetScopeRef = z.string().trim().min(1).max(40).nullable().optional();
+const budgetThresholds = z
+  .array(z.number().int().min(1).max(100))
+  .min(1)
+  .max(10)
+  .refine((values) => new Set(values).size === values.length, 'Thresholds must be unique')
+  .transform((values) => [...values].sort((a, b) => a - b));
+
+const budgetFields = {
+  name: budgetName,
   scope: z.enum(BUDGET_SCOPES),
-  scopeRef: z.string().max(40).optional(),
+  scopeRef: budgetScopeRef,
   period: z.enum(BUDGET_PERIODS),
-  limitUsd: usdString,
-  thresholds: z.array(z.number().int().min(1).max(100)).default([50, 80, 100]),
-  isActive: z.boolean().default(true),
-});
+  limitUsd: budgetLimit,
+  thresholds: budgetThresholds,
+  isActive: z.boolean(),
+};
+
+export function budgetScopeRefError(
+  scope: BudgetScope,
+  scopeRef: string | null | undefined,
+): string | null {
+  if (scope === 'total') {
+    return scopeRef == null ? null : 'scopeRef must be null for a total budget';
+  }
+  if (!scopeRef) return `scopeRef is required for a ${scope} budget`;
+  if (scope === 'provider' && !(PROVIDERS as readonly string[]).includes(scopeRef)) {
+    return 'scopeRef must be a supported provider';
+  }
+  if (scope === 'category' && !(SUBSCRIPTION_CATEGORIES as readonly string[]).includes(scopeRef)) {
+    return 'scopeRef must be a supported category';
+  }
+  return null;
+}
+
+export const createBudgetSchema = z
+  .object({
+    ...budgetFields,
+    thresholds: budgetThresholds.default([50, 80, 100]),
+    isActive: z.boolean().default(true),
+  })
+  .superRefine((value, ctx) => {
+    const issue = budgetScopeRefError(value.scope, value.scopeRef);
+    if (issue) ctx.addIssue({ code: 'custom', path: ['scopeRef'], message: issue });
+  });
 export type CreateBudgetInput = z.infer<typeof createBudgetSchema>;
 
-export const updateBudgetSchema = createBudgetSchema.partial();
+export const updateBudgetSchema = z
+  .object({
+    name: budgetName.optional(),
+    scope: z.enum(BUDGET_SCOPES).optional(),
+    scopeRef: budgetScopeRef,
+    period: z.enum(BUDGET_PERIODS).optional(),
+    limitUsd: budgetLimit.optional(),
+    thresholds: budgetThresholds.optional(),
+    isActive: z.boolean().optional(),
+  })
+  .refine((value) => Object.values(value).some((v) => v !== undefined), {
+    message: 'At least one field is required',
+  });
 export type UpdateBudgetInput = z.infer<typeof updateBudgetSchema>;
+
+export const budgetSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().min(1).max(80),
+  scope: z.enum(BUDGET_SCOPES),
+  scopeRef: z.string().nullable(),
+  period: z.enum(BUDGET_PERIODS),
+  limitMicroUsd: z.number().int().min(1),
+  thresholds: z.array(z.number().int().min(1).max(100)),
+  isActive: z.boolean(),
+  createdAt: isoDateTime,
+  updatedAt: isoDateTime,
+});
+export type Budget = z.infer<typeof budgetSchema>;
+
+export const budgetResponseSchema = z.object({ budget: budgetSchema });
+export type BudgetResponse = z.infer<typeof budgetResponseSchema>;
+
+export const budgetListResponseSchema = z.object({ budgets: z.array(budgetSchema) });
+export type BudgetListResponse = z.infer<typeof budgetListResponseSchema>;
+
+export const budgetStatusSchema = z.object({
+  budget: budgetSchema,
+  periodKey: z.string().min(1),
+  periodStart: isoDate,
+  periodEnd: isoDate,
+  spentMicroUsd: z.number().int().min(0),
+  remainingMicroUsd: z.number().int(),
+  pctUsed: z.number().min(0),
+  thresholdsCrossed: z.array(z.number().int().min(1).max(100)),
+  nextThresholdPct: z.number().int().min(1).max(100).nullable(),
+  status: z.enum(['ok', 'warning', 'over']),
+});
+export type BudgetStatus = z.infer<typeof budgetStatusSchema>;
+
+export const budgetStatusListResponseSchema = z.object({
+  timezone: z.string().min(1),
+  generatedAt: isoDateTime,
+  budgets: z.array(budgetStatusSchema),
+});
+export type BudgetStatusListResponse = z.infer<typeof budgetStatusListResponseSchema>;

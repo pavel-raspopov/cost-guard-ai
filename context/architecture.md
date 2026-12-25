@@ -202,6 +202,24 @@ GET  /usage/export.csv?from&to&provider&model&source     → text/csv attachment
 - **Idempotency:** sync dedupe unchanged (`dedupe_hash` unique + `FOR UPDATE` + stale-fetch guard in `ConnectionsService`); manual rows have `dedupeHash=null` so they never collide. QA suite `phase2-usage` proves re-run safety live (unchanged re-sync adds no rows; aggregates/CSV stay exact). No migration / schema change; no new deps.
 - **Web consumers (07, implemented):** `/dashboard` Overview reads month-to-date + last-30-day aggregates (`GET /usage/aggregates`); `/dashboard/usage` reads aggregates + paginated transactions (`GET /usage`, 50/page) and links CSV export (`GET /usage/export.csv`). Responses are zod-parsed against the shared schemas with `withCredentials`; date ranges use the user's timezone (fallback UTC).
 
+### Budgets API (10, implemented)
+
+```
+GET    /budgets                 → all user budgets (active first: isActive desc, createdAt asc, id asc)
+GET    /budgets/status          → { timezone, generatedAt, budgets: BudgetStatus[] } (all budgets, same order)
+GET    /budgets/:id             → one owned budget | 404
+POST   /budgets                 → create (201) — scope/scopeRef rules, limitUsd > 0, thresholds sorted default [50,80,100]
+PATCH  /budgets/:id             → partial update; merged scope/scopeRef validated; switching to total clears scopeRef
+DELETE /budgets/:id             → 204 hard delete (alert_events cascade via FK)
+```
+
+- Shared DTOs (`libs/shared/src/dto.ts`): `createBudgetSchema`/`updateBudgetSchema` (explicit partial, no create-default leakage, empty patch 400), `budgetSchema` + envelopes, `budgetStatusSchema` + `budgetStatusListResponseSchema`, exported `budgetScopeRefError`; `toPeriodMicroUsd(priceMicroUsd, billingCycle, period)` in `money.ts` (monthly = `toMonthlyMicroUsd`; weekly = `Math.round(monthly * 12 / 52)` per row, then exact integer sum).
+- Ownership: every query scopes by `userId` from `@CurrentUser()`; missing/foreign budget → 404 `Budget not found`; responses parsed through shared schemas in the controller.
+- Periods: computed in `users.timezone` (fallback UTC) by pure `budgets/budget-period.ts` (`resolveBudgetPeriod`, `isoWeekKey`): monthly key `YYYY-MM`, weekly ISO `YYYY-Www` (Monday start, ISO week-year), UTC bounds via `startOfDayUtc` (DST-safe) — same `period_key` convention as `alert_events` for reuse in item 12.
+- Spend (`budgets/budget-status.ts`, exact integer µUSD): `total` = usage_transactions in period + active subscriptions normalized to period (all categories); `provider` = usage only where `provider = scope_ref`; `category` = active subscriptions only where `category = scope_ref` (usage rows have no subscription category). Inactive subscriptions are ignored. `/budgets/status` fetches active subscriptions + usage rows over the union of all budgets' current period bounds in one pair of queries, then evaluates each budget in memory.
+- Thresholds/status: crossed iff `spent * 100 >= threshold * limit` (BigInt); `thresholdsCrossed` sorted asc; `nextThresholdPct` smallest uncrossed or null; `pctUsed` is a 2-dp display percentage (not used for threshold math); `remainingMicroUsd = limit - spent` may be negative; `status = over` at 100% of limit, `warning` if any threshold crossed, else `ok`.
+- No migration (tables already existed), no new deps. `ZodBody` documents request schemas with `z.toJSONSchema(schema, { io: 'input' })` so transform-bearing schemas (thresholds sort) work in Swagger.
+
 ### Telegram alert pipeline
 
 ```

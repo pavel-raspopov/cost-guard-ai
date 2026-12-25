@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   authUserSchema,
+  budgetListResponseSchema,
+  budgetResponseSchema,
+  budgetSchema,
+  budgetStatusListResponseSchema,
+  budgetStatusSchema,
   connectionListResponseSchema,
   connectionResponseSchema,
   connectionSchema,
+  createBudgetSchema,
   createSubscriptionSchema,
   createUsageEntrySchema,
   loginSchema,
@@ -13,6 +19,7 @@ import {
   subscriptionRollupResponseSchema,
   syncConnectionResponseSchema,
   telegramAuthResponseSchema,
+  updateBudgetSchema,
   updateSubscriptionSchema,
   usageAggregatesResponseSchema,
   usageEntryResponseSchema,
@@ -416,5 +423,155 @@ describe('subscription schemas', () => {
       byCategory: [{ category: 'ai_tool', count: 1, monthlyMicroUsd: 20_000_000 }],
     };
     expect(subscriptionRollupResponseSchema.parse(rollup)).toEqual(rollup);
+  });
+});
+
+describe('budget schemas', () => {
+  const BUDGET = {
+    id: UUID,
+    name: 'AI spend',
+    scope: 'total',
+    scopeRef: null,
+    period: 'monthly',
+    limitMicroUsd: 100_000_000,
+    thresholds: [50, 80, 100],
+    isActive: true,
+    createdAt: '2026-12-25T10:00:00.000Z',
+    updatedAt: '2026-12-25T10:00:00.000Z',
+  };
+
+  const createBase = {
+    name: '  AI spend  ',
+    scope: 'total' as const,
+    period: 'monthly' as const,
+    limitUsd: '100.00',
+  };
+
+  it('createBudgetSchema trims name and applies defaults', () => {
+    const res = createBudgetSchema.parse(createBase);
+    expect(res).toMatchObject({
+      name: 'AI spend',
+      thresholds: [50, 80, 100],
+      isActive: true,
+    });
+  });
+
+  it('createBudgetSchema sorts thresholds and rejects invalid arrays', () => {
+    expect(
+      createBudgetSchema.parse({ ...createBase, thresholds: [100, 50, 75] }).thresholds,
+    ).toEqual([50, 75, 100]);
+    expect(createBudgetSchema.safeParse({ ...createBase, thresholds: [] }).success).toBe(false);
+    expect(createBudgetSchema.safeParse({ ...createBase, thresholds: [50, 50] }).success).toBe(
+      false,
+    );
+    expect(createBudgetSchema.safeParse({ ...createBase, thresholds: [0] }).success).toBe(false);
+    expect(createBudgetSchema.safeParse({ ...createBase, thresholds: [101] }).success).toBe(false);
+    expect(createBudgetSchema.safeParse({ ...createBase, thresholds: [50.5] }).success).toBe(false);
+    expect(
+      createBudgetSchema.safeParse({
+        ...createBase,
+        thresholds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+      }).success,
+    ).toBe(false);
+  });
+
+  it('createBudgetSchema validates limitUsd', () => {
+    expect(createBudgetSchema.safeParse({ ...createBase, limitUsd: '0' }).success).toBe(false);
+    expect(createBudgetSchema.safeParse({ ...createBase, limitUsd: '100.00' }).success).toBe(true);
+    expect(createBudgetSchema.safeParse({ ...createBase, limitUsd: '1.1234567' }).success).toBe(
+      false,
+    );
+  });
+
+  it('createBudgetSchema validates scope/scopeRef combos and trims scopeRef', () => {
+    expect(createBudgetSchema.safeParse({ ...createBase, scopeRef: null }).success).toBe(true);
+    expect(createBudgetSchema.safeParse({ ...createBase, scopeRef: 'openrouter' }).success).toBe(
+      false,
+    );
+
+    expect(createBudgetSchema.safeParse({ ...createBase, scope: 'provider' }).success).toBe(false);
+    expect(
+      createBudgetSchema.parse({ ...createBase, scope: 'provider', scopeRef: ' openrouter ' })
+        .scopeRef,
+    ).toBe('openrouter');
+    expect(
+      createBudgetSchema.safeParse({
+        ...createBase,
+        scope: 'provider',
+        scopeRef: 'nope',
+      }).success,
+    ).toBe(false);
+
+    expect(
+      createBudgetSchema.safeParse({ ...createBase, scope: 'category', scopeRef: 'ai_tool' })
+        .success,
+    ).toBe(true);
+    expect(
+      createBudgetSchema.safeParse({
+        ...createBase,
+        scope: 'category',
+        scopeRef: 'openrouter',
+      }).success,
+    ).toBe(false);
+  });
+
+  it('updateBudgetSchema is partial, rejects empty patch, and leaks no create defaults', () => {
+    expect(updateBudgetSchema.safeParse({}).success).toBe(false);
+    expect(updateBudgetSchema.parse({ name: 'Renamed' })).toEqual({ name: 'Renamed' });
+    expect(updateBudgetSchema.parse({ thresholds: [80, 50] })).toEqual({ thresholds: [50, 80] });
+    expect(updateBudgetSchema.safeParse({ limitUsd: '0' }).success).toBe(false);
+    expect(updateBudgetSchema.parse({ isActive: false })).toEqual({ isActive: false });
+    expect(updateBudgetSchema.safeParse({ scope: 'provider' }).success).toBe(true);
+  });
+
+  it('budget response schemas parse envelopes', () => {
+    expect(budgetSchema.parse(BUDGET)).toEqual(BUDGET);
+    expect(budgetResponseSchema.parse({ budget: BUDGET }).budget.id).toBe(BUDGET.id);
+    expect(budgetListResponseSchema.parse({ budgets: [BUDGET] }).budgets).toHaveLength(1);
+    expect(budgetSchema.safeParse({ ...BUDGET, limitMicroUsd: -1 }).success).toBe(false);
+  });
+
+  it('budgetStatusSchema parses a status item and validates money/status fields', () => {
+    const status = {
+      budget: BUDGET,
+      periodKey: '2026-12',
+      periodStart: '2026-12-01',
+      periodEnd: '2026-12-31',
+      spentMicroUsd: 120_000_000,
+      remainingMicroUsd: -20_000_000,
+      pctUsed: 120,
+      thresholdsCrossed: [50, 80, 100],
+      nextThresholdPct: null,
+      status: 'over' as const,
+    };
+    expect(budgetStatusSchema.parse(status)).toEqual(status);
+    expect(budgetStatusSchema.safeParse({ ...status, nextThresholdPct: 50 }).success).toBe(true);
+    expect(budgetStatusSchema.safeParse({ ...status, spentMicroUsd: -1 }).success).toBe(false);
+    expect(
+      budgetStatusSchema.safeParse({ ...status, budget: { ...BUDGET, limitMicroUsd: -1 } }).success,
+    ).toBe(false);
+    expect(budgetStatusSchema.safeParse({ ...status, status: 'critical' }).success).toBe(false);
+  });
+
+  it('budgetStatusListResponseSchema parses the status envelope', () => {
+    const envelope = {
+      timezone: 'UTC',
+      generatedAt: '2026-12-25T10:00:00.000Z',
+      budgets: [
+        {
+          budget: BUDGET,
+          periodKey: '2026-12',
+          periodStart: '2026-12-01',
+          periodEnd: '2026-12-31',
+          spentMicroUsd: 40_000_000,
+          remainingMicroUsd: 60_000_000,
+          pctUsed: 40,
+          thresholdsCrossed: [],
+          nextThresholdPct: 50,
+          status: 'ok' as const,
+        },
+      ],
+    };
+    expect(budgetStatusListResponseSchema.parse(envelope)).toEqual(envelope);
   });
 });

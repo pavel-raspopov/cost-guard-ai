@@ -9,6 +9,8 @@
  * Never perform float arithmetic on money outside this module.
  */
 
+import type { BillingCycle, BudgetPeriod } from './enums.js';
+
 export const MICRO_USD_PER_USD = 1_000_000n;
 
 /** Convert a USD string/number (from DB `numeric`) to integer µUSD. */
@@ -82,4 +84,14 @@ export function toMonthlyMicroUsd(
     case 'usage':
       return priceMicroUsd;
   }
+}
+
+/** Normalize a subscription price to the budget period (µUSD, per-row rounding). */
+export function toPeriodMicroUsd(
+  priceMicroUsd: number,
+  cycle: BillingCycle,
+  period: BudgetPeriod,
+): number {
+  const monthly = toMonthlyMicroUsd(priceMicroUsd, cycle);
+  return period === 'monthly' ? monthly : Math.round((monthly * 12) / 52);
 }

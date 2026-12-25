@@ -7,5 +7,7 @@ import { z } from 'zod';
  * are not introspected by @nestjs/swagger automatically).
  */
 export function ZodBody(schema: z.ZodType): MethodDecorator {
-  return ApiBody({ schema: z.toJSONSchema(schema) as Record<string, unknown> });
+  return ApiBody({
+    schema: z.toJSONSchema(schema, { io: 'input' }) as Record<string, unknown>,
+  });
 }

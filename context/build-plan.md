@@ -74,9 +74,9 @@ Mirrors `context/project-brief.md`. Update `progress-tracker.md` after each item
 
 ## Phase 4 — Budgets & Telegram Alerts
 
-### 10 Budgets API
+### 10 Budgets API — done 2026-12-25
 
-**Logic:** CRUD + `/budgets/status` (spend vs limit + thresholds per scope/period).
+**Logic:** CRUD + `/budgets/status` (spend vs limit + thresholds per scope/period). Shipped as `GET/POST /budgets`, `GET/PATCH/DELETE /budgets/:id`, `GET /budgets/status` (all user budgets active-first; spend in user timezone: `total` = usage + active subscriptions normalized to period, `provider` = usage for provider, `category` = active subscriptions for category; period keys `YYYY-MM` / ISO `YYYY-Www`; exact BigInt threshold crossings; `status ok|warning|over`; `remainingMicroUsd` may go negative); partial `PATCH` with merged scope/scopeRef validation, `thresholds` sorted unique 1..100 default `[50,80,100]`, hard delete 204 cascading `alert_events`; shared zod contracts + `toPeriodMicroUsd`; `ZodBody` documents input schemas (`io:'input'`); QA `phase4-budgets` suite; no migration, no new deps.
 
 ### 11 Budgets UI
 
@@ -145,7 +145,7 @@ Mirrors `context/project-brief.md`. Update `progress-tracker.md` after each item
 - [x] 07 Dashboard on real data
 - [x] 08 Subscriptions API
 - [x] 09 Subscriptions UI
-- [ ] 10 Budgets API
+- [x] 10 Budgets API
 - [ ] 11 Budgets UI
 - [ ] 12 Bot + alert pipeline
 - [ ] 13 Mini App live
