@@ -81,7 +81,8 @@ export async function run({ browser, root, apiUrl, webUrl }) {
     await waitText('$13.75');
     await waitText('gpt-qa');
     await waitText('No budget yet');
-    await waitText('Subscriptions arrive in Phase 3');
+    await waitText('No active subscriptions');
+    assert.ok(await page.$('a[href="/dashboard/subscriptions"]'));
     assert.ok(await page.$('cg-chart-line svg[aria-label="Daily spend, last 30 days"]'));
     console.log('  ✓ Overview renders live month total, chart, top models');
 
@@ -105,9 +106,7 @@ export async function run({ browser, root, apiUrl, webUrl }) {
     await page.setViewport({ width: 375, height: 812 });
     for (const path of ['/dashboard', '/dashboard/usage', '/dashboard/settings']) {
       await page.goto(`${webUrl}${path}`, { waitUntil: 'domcontentloaded' });
-      await page.waitForFunction(
-        () => (document.body.textContent ?? '').length > 20,
-      );
+      await page.waitForFunction(() => (document.body.textContent ?? '').length > 20);
       const layout = await page.evaluate(() => {
         const nav = document.querySelector('nav[aria-label="Dashboard mobile"]');
         const rect = nav?.getBoundingClientRect();
@@ -152,10 +151,10 @@ export async function run({ browser, root, apiUrl, webUrl }) {
         return {
           visible: Boolean(
             rect &&
-              rect.width > 0 &&
-              rect.height > 0 &&
-              rect.top >= 0 &&
-              rect.bottom <= window.innerHeight + 1,
+            rect.width > 0 &&
+            rect.height > 0 &&
+            rect.top >= 0 &&
+            rect.bottom <= window.innerHeight + 1,
           ),
           position: nav ? getComputedStyle(nav).position : '',
           bottomGap: rect ? Math.round(window.innerHeight - rect.bottom) : -1,

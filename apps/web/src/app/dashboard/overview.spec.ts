@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { AuthUser, UsageAggregatesResponse } from '@costguard/shared';
 import { AuthService } from '../auth/auth.service';
+import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { UsageService } from '../usage/usage.service';
 import { Overview } from './overview';
 
@@ -40,19 +41,37 @@ const ZERO: UsageAggregatesResponse = {
   byProvider: [],
 };
 
+const ROLLUP = {
+  monthlyTotalMicroUsd: 30_000_000,
+  activeCount: 2,
+  byCategory: [
+    { category: 'ai_tool' as const, count: 1, monthlyMicroUsd: 20_000_000 },
+    { category: 'saas' as const, count: 1, monthlyMicroUsd: 10_000_000 },
+  ],
+};
+const EMPTY_ROLLUP = { monthlyTotalMicroUsd: 0, activeCount: 0, byCategory: [] };
+
 describe('Overview', () => {
   const userSignal = signal<AuthUser | null>(USER).asReadonly();
   const usageMock = {
     loadAggregates: vi.fn(),
   };
+  const rollupSignal = signal(ROLLUP);
+  const subsMock = {
+    rollup: rollupSignal.asReadonly(),
+    load: vi.fn(async () => {}),
+  };
 
   beforeEach(async () => {
     usageMock.loadAggregates = vi.fn();
+    rollupSignal.set(ROLLUP);
+    subsMock.load = vi.fn(async () => {});
     await TestBed.configureTestingModule({
       imports: [Overview],
       providers: [
         provideRouter([]),
         { provide: UsageService, useValue: usageMock },
+        { provide: SubscriptionsService, useValue: subsMock },
         { provide: AuthService, useValue: { user: userSignal } },
       ],
     }).compileComponents();
@@ -86,7 +105,12 @@ describe('Overview', () => {
     expect(el.textContent).toContain('$11.25');
     expect(el.textContent).toContain('Unattributed');
     expect(el.textContent).toContain('No budget yet');
-    expect(el.textContent).toContain('Subscriptions arrive in Phase 3');
+    expect(subsMock.load).toHaveBeenCalled();
+    expect(el.textContent).toContain('$30.00');
+    expect(el.textContent).toContain('2 active');
+    expect(el.textContent).toContain('AI tool');
+    expect(el.querySelector('a[href="/dashboard/subscriptions"]')).not.toBeNull();
+    expect(el.textContent).not.toContain('Subscriptions arrive in Phase 3');
     expect(
       el.querySelector('cg-chart-line svg[aria-label="Daily spend, last 30 days"]'),
     ).not.toBeNull();
@@ -100,6 +124,17 @@ describe('Overview', () => {
 
     expect(el.textContent).toContain('No usage yet');
     expect(el.querySelector('a[href="/dashboard/settings"]')).not.toBeNull();
+  });
+
+  it('shows the subscriptions empty state with a link when no active subscriptions exist', async () => {
+    usageMock.loadAggregates = vi.fn(async (query) =>
+      query.from === MONTH.range.from ? MONTH : THIRTY,
+    );
+    rollupSignal.set(EMPTY_ROLLUP);
+    const { el } = await render();
+    expect(el.textContent).toContain('No active subscriptions');
+    expect(el.querySelector('a[href="/dashboard/subscriptions"]')).not.toBeNull();
+    expect(el.textContent).toContain('Add your first subscription');
   });
 
   it('shows the API error message and recovers on Retry', async () => {

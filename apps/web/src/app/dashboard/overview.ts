@@ -10,6 +10,8 @@ import { RouterLink } from '@angular/router';
 import type { UsageAggregatesResponse } from '@costguard/shared';
 import { AuthService } from '../auth/auth.service';
 import { CgButton, CgCard, CgChartLine, CgEmptyState, CgMoney } from '../shared';
+import { CATEGORY_LABELS } from '../subscriptions/subscription-format';
+import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { UsageService } from '../usage/usage.service';
 import {
   currentMonthRange,
@@ -18,7 +20,7 @@ import {
   resolveTimeZone,
 } from '../usage/usage-dates';
 
-/** Overview — live month spend, 30-day trend, top models. Budgets/subs arrive in later phases. */
+/** Overview — live month spend, 30-day trend, top models, subscriptions rollup. Budgets arrive in a later phase. */
 @Component({
   selector: 'cg-overview',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -106,7 +108,9 @@ import {
                     <tbody>
                       @for (row of topModels(); track row.provider + '|' + (row.model ?? '')) {
                         <tr class="border-t border-border">
-                          <td class="break-words py-2 pr-2 text-ink">{{ modelLabel(row.model) }}</td>
+                          <td class="break-words py-2 pr-2 text-ink">
+                            {{ modelLabel(row.model) }}
+                          </td>
                           <td class="py-2 text-right"><cg-money [value]="row.costMicroUsd" /></td>
                           <td class="num py-2 text-right text-ink-2">{{ row.transactions }}</td>
                         </tr>
@@ -119,12 +123,53 @@ import {
               </cg-card>
 
               <cg-card class="lg:col-span-2">
-                <h2 class="text-sm font-semibold text-ink">Subscriptions</h2>
-                <cg-empty-state
-                  icon="⧉"
-                  title="Subscriptions arrive in Phase 3"
-                  message="Recurring subscriptions and the monthly rollup land next phase."
-                />
+                <div class="flex items-center justify-between gap-2">
+                  <h2 class="text-sm font-semibold text-ink">Subscriptions</h2>
+                  <a
+                    routerLink="/dashboard/subscriptions"
+                    class="text-xs text-accent transition-colors hover:text-accent-strong"
+                  >
+                    Manage
+                  </a>
+                </div>
+                @if (subsRollup(); as rollup) {
+                  @if (rollup.activeCount === 0) {
+                    <cg-empty-state
+                      icon="⧉"
+                      title="No active subscriptions"
+                      message="Add recurring tools to track their monthly cost."
+                    >
+                      <a
+                        routerLink="/dashboard/subscriptions"
+                        class="text-sm text-accent transition-colors hover:text-accent-strong"
+                      >
+                        Add your first subscription
+                      </a>
+                    </cg-empty-state>
+                  } @else {
+                    <p class="mt-3 flex items-baseline gap-1">
+                      <cg-money
+                        class="text-2xl font-semibold"
+                        [value]="rollup.monthlyTotalMicroUsd"
+                      />
+                      <span class="text-sm text-ink-3">/mo</span>
+                    </p>
+                    <p class="num mt-1 text-xs text-ink-3">{{ rollup.activeCount }} active</p>
+                    <ul class="mt-3 divide-y divide-border border-t border-border">
+                      @for (cat of rollup.byCategory; track cat.category) {
+                        <li class="flex items-center justify-between gap-3 py-2 text-sm">
+                          <span class="text-ink">
+                            {{ categoryLabel(cat.category) }}
+                            <span class="num text-xs text-ink-3">{{ cat.count }}×</span>
+                          </span>
+                          <cg-money class="text-ink-2" [value]="cat.monthlyMicroUsd" />
+                        </li>
+                      }
+                    </ul>
+                  }
+                } @else {
+                  <p class="mt-3 text-sm text-ink-2">No subscriptions yet.</p>
+                }
               </cg-card>
             </div>
           }
@@ -136,8 +181,10 @@ import {
 export class Overview implements OnInit {
   private readonly usage = inject(UsageService);
   private readonly auth = inject(AuthService);
+  private readonly subscriptions = inject(SubscriptionsService);
 
   protected readonly month = signal<UsageAggregatesResponse | null>(null);
+  protected readonly subsRollup = computed(() => this.subscriptions.rollup());
   protected readonly thirty = signal<UsageAggregatesResponse | null>(null);
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -171,6 +218,7 @@ export class Overview implements OnInit {
       const [month, thirty] = await Promise.all([
         this.usage.loadAggregates(currentMonthRange(tz)),
         this.usage.loadAggregates(rangeEndingToday(30, tz)),
+        this.subscriptions.load(),
       ]);
       this.month.set(month);
       this.thirty.set(thirty);
@@ -179,6 +227,10 @@ export class Overview implements OnInit {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  protected categoryLabel(category: keyof typeof CATEGORY_LABELS): string {
+    return CATEGORY_LABELS[category];
   }
 
   protected modelLabel(model: string | null): string {

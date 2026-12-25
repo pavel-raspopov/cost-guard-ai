@@ -66,9 +66,9 @@ Mirrors `context/project-brief.md`. Update `progress-tracker.md` after each item
 
 **Logic:** CRUD + monthly rollup (µUSD/mo normalization, active only). Shipped as `GET/POST /subscriptions`, `GET/PATCH/DELETE /subscriptions/:id`, `GET /subscriptions/rollup` (active-only `{ monthlyTotalMicroUsd, activeCount, byCategory }`), shared zod contracts incl. computed `monthlyMicroUsd`, `PATCH` partial with `nextRenewalAt: null` clear, hard-delete 204, user-scoped 404 ownership + `phase3-subscriptions` QA suite; no migration, no new deps.
 
-### 09 Subscriptions UI
+### 09 Subscriptions UI — done 2026-12-25
 
-**UI:** ledger table, add/edit dialog, rollup card (mock first → live).
+**UI:** ledger table, add/edit dialog, rollup card (mock first → live). Shipped `/dashboard/subscriptions` (`SubscriptionsPage` + `SubscriptionsService` + `SubscriptionFormDialog`, `cg-dialog` shared primitive): add/edit modal validated by shared schemas, hard-delete confirm, deactivate/activate via PATCH, active-only monthly rollup cards (total, active count, by-category), empty/loading/error states, horizontally scrollable ledger at 375px; Overview subscriptions card now live rollup (placeholder removed); QA `phase3-subscriptions-ui` suite.
 
 ---
 
@@ -144,7 +144,7 @@ Mirrors `context/project-brief.md`. Update `progress-tracker.md` after each item
 - [x] 06 Usage aggregation API
 - [x] 07 Dashboard on real data
 - [x] 08 Subscriptions API
-- [ ] 09 Subscriptions UI
+- [x] 09 Subscriptions UI
 - [ ] 10 Budgets API
 - [ ] 11 Budgets UI
 - [ ] 12 Bot + alert pipeline

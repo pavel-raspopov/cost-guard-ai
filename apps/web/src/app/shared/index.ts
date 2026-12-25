@@ -7,3 +7,4 @@ export * from './cg-empty-state';
 export * from './cg-alert-ticker';
 export * from './cg-chart-line';
 export * from './cg-chart-bars';
+export * from './cg-dialog';
