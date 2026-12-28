@@ -5,10 +5,10 @@ environmentRecipes:
   - id: local-docker
     name: Local Docker (SSH)
     description: Disposable local Docker container (SSH) with Node 24, pnpm 11, git, and OpenCode; DB/Redis via host Compose.
-    create: ./scripts/orca-vm/local-docker-create.cmd
-    suspend: ./scripts/orca-vm/local-docker-suspend.cmd
-    resume: ./scripts/orca-vm/local-docker-resume.cmd
-    destroy: ./scripts/orca-vm/local-docker-destroy.cmd
+    create: '.\scripts\orca-vm\local-docker-create.cmd'
+    suspend: '.\scripts\orca-vm\local-docker-suspend.cmd'
+    resume: '.\scripts\orca-vm\local-docker-resume.cmd'
+    destroy: '.\scripts\orca-vm\local-docker-destroy.cmd'
     timeoutSeconds:
       create: 300
       suspend: 60
