@@ -40,7 +40,7 @@
     "grammy": "^1.48.0",
     "helmet": "^9.0.0",
     "ioredis": "^6.2.0",
-    "postgres": "^3.4.11",
+    "postgres": "^4.3.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "socket.io": "^4.8.4",
