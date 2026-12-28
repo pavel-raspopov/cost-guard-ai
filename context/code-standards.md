@@ -53,6 +53,14 @@ Binding TS/architecture conventions for this monorepo. Violations are review blo
 - Never commit `.env`, generated keys, or real API keys. `.env.example` is the contract.
 - **AWS prod secrets (planned 18–19):** `JWT_SECRET`, `ENCRYPTION_KEY`, `TELEGRAM_BOT_TOKEN` come from **SSM Parameter Store / Secrets Manager** via the compute role (instance profile / ECS task role / IRSA) — never from committed env files or a plain `.env` in production. CI/deploy authenticates via **GitHub OIDC → AWS role** (`AWS_ROLE_ARN`), no static AWS keys; roles are least-privilege (SSM prefix, S3 backup/CSV prefix, ECR push).
 
+## OpenCode permissions
+
+- Policy lives in repo-root `opencode.json` (`permissions` array, V2 format, last matching rule wins; OpenCode v2.6.7).
+- Secrets (`.env*` except `.env.example`, `~/.ssh`, `~/.aws`, `~/.orca`, gh/git credentials, `*.pem`/`*.key`/`*.p12`, `id_rsa*`/`id_ed25519*`) are denied for read and edit; `.env` is owner-managed — agents edit `.env.example` only.
+- External directories ask by default (no sibling projects or `$HOME` allow); shell defaults to `ask` with a narrow read/dev allowlist and explicit denies for network, destructive, remote and interpreter/`gh`/`orca` commands; `webfetch`/`websearch` ask (docs sites allowlisted); `context7_*` MCP tools stay allowed.
+- Rationale: layered prompt-injection / secret-exfiltration defense. `cat`/`sed`/`head`/`tail`/`find` stay at `ask` because shell text cannot be path-restricted.
+- Changes load at session start — verify in a new OpenCode session.
+
 ## Process rules
 
 - Update `context/progress-tracker.md` + `ui-registry.md` after every feature.
