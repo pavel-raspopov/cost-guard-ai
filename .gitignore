@@ -21,6 +21,11 @@ coverage/
 # ---- Local data (docker volumes) ----
 pgdata/
 
+# ---- Orca local-Docker recipe local-only key + state ----
+scripts/orca-vm/local-docker-ssh-key
+scripts/orca-vm/local-docker-ssh-key.pub
+scripts/orca-vm/local-docker-state.json
+
 # ---- IDE ----
 .idea/
 .vscode/*

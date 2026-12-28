@@ -6,19 +6,19 @@ A personal/portfolio tool that consolidates AI spending (OpenRouter) and recurri
 
 ## Stack
 
-| Layer    | Choice                                                                                |
-| -------- | ------------------------------------------------------------------------------------- |
-| Monorepo | pnpm workspaces + Turborepo                                                           |
-| Web      | Angular 22 (standalone, **zoneless**, signals), Tailwind CSS v4 tokens                |
-| API      | NestJS 12 (ESM), zod-validated DTOs, Swagger/OpenAPI                                  |
-| Data     | PostgreSQL 17 + Drizzle ORM (`drizzle-kit` migrations)                                |
-| Telegram | `@telegram-apps/sdk` 3.x (Mini App) · grammY (bot alerts)                             |
-| Money    | integer µUSD (micro-dollars) everywhere, via `@costguard/shared`                      |
-| Quality  | Vitest 4, oxlint, Prettier, TS strict                                                 |
-| Delivery | Docker Compose (dev + prod), k8s manifests (kubeconform-validated), GitHub Actions CI |
-| Jobs     | Redis 7 + BullMQ — `usage-sync` scheduler, retry/backoff, delayed retries, distributed lock, `usage-sync` queue/worker, and shared Redis rate-limit store |
-| Analytics *(planned)* | GraphQL read-only BFF (`/api/v1/graphql`, code-first + DataLoader; REST for auth/webhooks/writes) |
-| Cloud *(planned)* | AWS subset via Terraform + LocalStack: S3 backups/CSV, SSM/Secrets Manager, GitHub OIDC IAM roles, ECR |
+| Layer                 | Choice                                                                                                                                                    |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Monorepo              | pnpm workspaces + Turborepo                                                                                                                               |
+| Web                   | Angular 22 (standalone, **zoneless**, signals), Tailwind CSS v4 tokens                                                                                    |
+| API                   | NestJS 12 (ESM), zod-validated DTOs, Swagger/OpenAPI                                                                                                      |
+| Data                  | PostgreSQL 17 + Drizzle ORM (`drizzle-kit` migrations)                                                                                                    |
+| Telegram              | `@telegram-apps/sdk` 3.x (Mini App) · grammY (bot alerts)                                                                                                 |
+| Money                 | integer µUSD (micro-dollars) everywhere, via `@costguard/shared`                                                                                          |
+| Quality               | Vitest 4, oxlint, Prettier, TS strict                                                                                                                     |
+| Delivery              | Docker Compose (dev + prod), k8s manifests (kubeconform-validated), GitHub Actions CI                                                                     |
+| Jobs                  | Redis 7 + BullMQ — `usage-sync` scheduler, retry/backoff, delayed retries, distributed lock, `usage-sync` queue/worker, and shared Redis rate-limit store |
+| Analytics _(planned)_ | GraphQL read-only BFF (`/api/v1/graphql`, code-first + DataLoader; REST for auth/webhooks/writes)                                                         |
+| Cloud _(planned)_     | AWS subset via Terraform + LocalStack: S3 backups/CSV, SSM/Secrets Manager, GitHub OIDC IAM roles, ECR                                                    |
 
 ## Layout
 
@@ -59,6 +59,42 @@ pnpm lint           # oxlint across packages
 pnpm format         # prettier --write .
 pnpm qa             # live browser verification (scripts/qa; dev Postgres + Redis up)
 ```
+
+## Per-workspace environment (local Docker)
+
+Orca can run each workspace for this repo inside a disposable local Docker container reached over SSH. In the workspace composer choose **Run on → Local Docker (SSH)** for this repo (recipe id `local-docker` in `orca.yaml`; scripts in `scripts/orca-vm/`, image build context in `infra/docker/orca-ssh/`). The composer reads `environmentRecipes` from the primary checkout, so `orca.yaml` must exist on the primary branch/checkout.
+
+### Prereqs (Windows 10/11)
+
+- Docker Desktop (Linux containers) running — verify with `docker version`.
+- Git Bash at `C:\Program Files\Git\bin\bash.exe` (the `.cmd` launchers call it; WSL `bash` is a fallback).
+- Host Compose Postgres + Redis running for DB/Redis-dependent commands:
+  `docker compose -f infra/docker/compose.yml up -d postgres redis`
+  The generated dev `.env` points `DATABASE_URL`/`REDIS_URL` at `host.docker.internal` (ports 5433/6379). No host `.env`, OpenRouter, or Telegram secrets are copied into the container.
+
+### One-time setup
+
+1. Build the base image: `bash scripts/orca-vm/local-docker-base.sh` (writes gitignored `scripts/orca-vm/local-docker-state.json`; generates the gitignored repo-local SSH keypair under `scripts/orca-vm/`).
+2. Auth checkpoint (owner, own terminal): `bash scripts/orca-vm/local-docker-auth.sh start`, then run the interactive login inside the auth container: `docker exec -it orca-local-docker-auth opencode auth login`. Verify with `bash scripts/orca-vm/local-docker-auth.sh verify` (exit code of a structured `opencode auth list --format json` check), then commit the auth image with `bash scripts/orca-vm/local-docker-auth.sh commit` (strips per-container SSH host keys/`authorized_keys`, commits `costguard-orca-local-docker-auth:latest` with `--change='ENTRYPOINT ["/usr/local/bin/orca-docker-ssh-entrypoint"]'`, removes the auth container).
+3. Free gate: `orca vm recipe doctor local-docker --repo-path . --json` (must have no `fail` and no `warn`).
+4. Live self-test: `orca vm recipe doctor local-docker --repo-path . --provision --json` (create → validate JSON → destroy).
+
+### What runs inside
+
+- `node:24-bookworm` with `git`, `openssh-server`, `bash`, `curl`, `ca-certificates`, corepack + pnpm 11.24.0, and the `opencode` CLI, running as the non-root user `orca`.
+- `sshd` on port 22, published only on loopback with a random host port (`-p [IP_ADDRESS]::22`). Each container generates unique ed25519 host keys on first start; base/auth images contain no host keys. Host keys are read through trusted local `docker exec`, recorded per endpoint in the desktop's `~/.ssh/known_hosts`, and host-key checking is never disabled.
+- Hardened runtime: no `--privileged`, no Docker socket, no host bind-mounts, default bridge network, `--security-opt no-new-privileges`, `--cap-drop ALL`, `--cpus 2 --memory 4g --pids-limit 512`; a sysctl lets the non-root `sshd` bind port 22.
+- Git auth: repo visibility is checked with `gh repo view`; a public repo clones without a token. For a private repo the token comes from `GH_TOKEN`, `GITHUB_TOKEN`, or `gh auth token` (`passEnv` in `orca.yaml`) and is passed only to the one-off clone `docker exec` environment via a `GIT_ASKPASS` helper that is deleted afterwards — never in the container's persistent env, image, scripts, or state.
+- `orca.yaml` `scripts.setup` runs `node scripts/orca-vm/workspace-setup.mjs`: creates a minimal dev `.env` from `.env.example` only when `.env` is missing (random dev `JWT_SECRET`, placeholder Telegram token, `host.docker.internal` DB/Redis) and runs `pnpm install --frozen-lockfile` when `node_modules` is absent (with `PUPPETEER_SKIP_DOWNLOAD=1`).
+- Lifecycle: `suspend` stops the container; `resume` starts it and emits fresh SSH connection JSON (Docker Desktop may assign a new random host port, so the `known_hosts` entry is refreshed); `destroy` verifies/removes the matching endpoint entry and runs `docker rm -f`.
+
+### Security boundary & limitations
+
+- The container is the security boundary. OpenCode inside a workspace may run in auto-approve mode; the repository's `opencode.json` deny rules remain in effect and are not weakened by this recipe. Never add host bind-mounts, Docker-socket mounts, or real secrets to the recipe.
+- Full `pnpm qa` inside the container is deferred: the QA harness shells out to host `docker compose` (`psql`, `redis-cli`) and launches Puppeteer/Chromium. `pnpm test`, `pnpm typecheck`, `pnpm lint`, and `pnpm build` work inside the container; QA still runs on the desktop.
+- DB/Redis are shared from host Compose (the owner must keep those services running; container DB data is not isolated).
+- OpenCode auth state in the committed auth image is reusable login state; re-run the auth checkpoint if the provider credential expires.
+- Destroy removes the workspace container only; base/auth images and the repo-local SSH key remain for reuse.
 
 ## Product notes
 
