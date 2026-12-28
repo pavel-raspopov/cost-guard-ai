@@ -69,16 +69,27 @@
     { "action": "shell", "resource": "pnpm typecheck*", "effect": "allow" },
     { "action": "shell", "resource": "pnpm build*", "effect": "allow" },
     { "action": "shell", "resource": "pnpm qa*", "effect": "allow" },
-    { "action": "shell", "resource": "pnpm dev*", "effect": "allow" },
-    { "action": "shell", "resource": "pnpm db:*", "effect": "allow" },
+    { "action": "shell", "resource": "pnpm db:generate*", "effect": "allow" },
+    { "action": "shell", "resource": "pnpm db:migrate*", "effect": "allow" },
     { "action": "shell", "resource": "pnpm format*", "effect": "allow" },
     { "action": "shell", "resource": "pnpm ui:detect*", "effect": "allow" },
     { "action": "shell", "resource": "pnpm exec vitest *", "effect": "allow" },
     { "action": "shell", "resource": "pnpm exec drizzle-kit *", "effect": "allow" },
-    { "action": "shell", "resource": "node scripts/*", "effect": "allow" },
-    { "action": "shell", "resource": "node .github/scripts/*", "effect": "allow" },
-    { "action": "shell", "resource": "node .cursor/skills/*", "effect": "allow" },
-    { "action": "shell", "resource": "docker compose *", "effect": "allow" },
+    {
+      "action": "shell",
+      "resource": "node .github/scripts/stylesheet-probe.mjs*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "docker compose -f infra/docker/compose.yml ps *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "docker compose -f infra/docker/compose.yml logs *",
+      "effect": "allow"
+    },
     { "action": "shell", "resource": "docker ps *", "effect": "allow" },
     { "action": "shell", "resource": "docker logs *", "effect": "allow" },
     { "action": "shell", "resource": "ls *", "effect": "allow" },

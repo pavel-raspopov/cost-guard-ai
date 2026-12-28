@@ -58,7 +58,9 @@ Binding TS/architecture conventions for this monorepo. Violations are review blo
 - Policy lives in repo-root `opencode.json` (`permissions` array, V2 format, last matching rule wins; OpenCode v2.6.7).
 - Secrets (`.env*` except `.env.example`, `~/.ssh`, `~/.aws`, `~/.orca`, gh/git credentials, `*.pem`/`*.key`/`*.p12`, `id_rsa*`/`id_ed25519*`) are denied for read and edit; `.env` is owner-managed — agents edit `.env.example` only.
 - External directories ask by default (no sibling projects or `$HOME` allow); shell defaults to `ask` with a narrow read/dev allowlist and explicit denies for network, destructive, remote and interpreter/`gh`/`orca` commands; `webfetch`/`websearch` ask (docs sites allowlisted); `context7_*` MCP tools stay allowed.
+- Narrowed allowlist (2026-12-28): Docker Compose is read-only (`docker compose -f infra/docker/compose.yml ps|logs *`; `docker compose up` asks); `pnpm dev*`, `pnpm db:seed*` (only `pnpm db:generate*`/`db:migrate*` allowed), `node scripts/*`, `node .cursor/skills/*`, and broad `node .github/scripts/*` (now only `node .github/scripts/stylesheet-probe.mjs*`) were removed so they fall back to `ask`.
 - Rationale: layered prompt-injection / secret-exfiltration defense. `cat`/`sed`/`head`/`tail`/`find` stay at `ask` because shell text cannot be path-restricted.
+- Residual risk: editable project files plus allowlisted `pnpm test`/`build`/`qa` remain a theoretical path for a determined injection; real isolation is the planned per-workspace sandbox/VM recipe.
 - Changes load at session start — verify in a new OpenCode session.
 
 ## Process rules

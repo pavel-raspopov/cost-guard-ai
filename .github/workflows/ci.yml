@@ -51,7 +51,33 @@ jobs:
       - name: UI design detection
         run: pnpm ui:detect
 
+      # Dependency audit (prod) is tracked (context/progress-tracker.md deferred #10)
+      # but not blocking yet: `pnpm audit --prod --audit-level high` currently exits 1
+      # on valibot@1.0.0 (redos GHSA-vqpr-j7v3-hqw9) pulled transitively and
+      # exact-pinned by @telegram-apps/*. Enable the blocking step below once
+      # @telegram-apps ships a patched valibot (>=1.2.0 for the high advisory):
+      # - name: Dependency audit (prod)
+      #   run: pnpm audit --prod --audit-level high
+
       # Phase 6 additions (enabled when infra lands):
       # - hadolint on infra/docker/Dockerfile.*
       # - kubeconform on infra/k8s (all *.yaml)
       # - optional VPS compose / k3s deploy on main
+
+  secret-scan:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history so gitleaks scans past commits, not just the latest diff.
+          fetch-depth: 0
+
+      # Personal repository: no GITLEAKS_LICENSE secret is required (only orgs need one).
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
